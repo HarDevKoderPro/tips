@@ -1,5 +1,5 @@
 > **AVISO (2026-11-22): este archivo está parcialmente desactualizado.** El proyecto se llama ahora **SmartekSoft**
-> (repo `HarDevKoderPro/smarteksoft`, antes `buscatips`; carpeta local `D:\DESARROLLO DE SOFTWARE\PROYECTOS\CLAUDE\SmartekSoft`).
+> (repo `HarDevKoderPro/tips` desde 2026-12-05, antes `SmarTekSoft` y `buscatips`; carpeta local `D:\DESARROLLO DE SOFTWARE\PROYECTOS\CLAUDE\SmartekSoft`).
 > Cambios posteriores a este texto: el login de Google se eliminó y se entra solo con **clave maestra** + código de recuperación
 > (`api/auth.php`, `api/clave_maestra.php`, `scripts/clave-maestra.php`); el front es la pantalla de inicio con tarjetas
 > (Tips, Drive, Tutoriales, Clases, Herramientas, Mis apps) con el estilo de Mini Editor Web (`css/smarteksoft.css`, `js/efectos.js`);
@@ -308,7 +308,7 @@ Recursos estáticos: `index.html`, `js/app.js` y `js/script.js` comparten un par
 
 VPS activo:
 
-- Dominio personal: `https://smarteksoft.com` con DNS en Cloudflare y HTTPS automático de Let's Encrypt gestionado por Caddy.
+- Dominio: `https://tips.smarteksoft.com` desde 2026-12-05 (registro A propio en Cloudflare, solo DNS) con HTTPS automático de Let's Encrypt gestionado por Caddy. `https://smarteksoft.com` redirige temporalmente (302) a `tips` mientras se construye la landing general del sitio, que será un proyecto aparte.
 - Servidor: Contabo Cloud VPS con Ubuntu 24.04, Docker, UFW, Fail2ban y acceso SSH por llave para el usuario `deploy`.
 - Proxy: Caddy es el único servicio público en los puertos 80/443 y se conecta a la red Docker externa `proxy`.
 - PIA: `compose.yml` define PHP 8.3/Apache y MariaDB 11.4. El contenedor PHP está conectado a `proxy`; MariaDB permanece en la red interna `pia_internal`.
@@ -316,7 +316,7 @@ VPS activo:
 - Google Sign-In: crear un cliente OAuth Web en Google Cloud Console, autorizar `https://smarteksoft.com` como origen JavaScript y definir el Client ID en `GOOGLE_CLIENT_ID` dentro de `/opt/apps/pia/.env`; `compose.yml` lo inyecta en el contenedor PHP.
 - Páginas públicas OAuth: `privacy.html` y `terms.html` cumplen los enlaces de política de privacidad y condiciones requeridos para publicar la aplicación Google OAuth.
 - Datos: se restauraron 7 categorías y 64 tips desde un respaldo SQL de Colombia Hosting. La instalación nueva usa `migrations/000_create_schema.sql`.
-- Ruta temporal por IP: `/pia/`. El acceso principal vigente es el dominio raíz `https://smarteksoft.com`.
+- Ruta temporal por IP `/pia/`: retirada del Caddyfile el 2026-12-05. La carpeta `/opt/apps/pia` y los contenedores `pia-*` conservan su nombre.
 - Recuperación: existen snapshots de Contabo `Base-segura-docker-caddy` y `Pia-restaurado-y-verificado`. Auto Backup de Contabo no fue contratado.
 - Respaldos de BD: `scripts/backup-db.sh` genera un `mariadb-dump` comprimido desde el contenedor `db`, valida que esté completo, lo guarda en `~/backups/pia` del usuario `deploy` (retención 14 días) y sube una copia cifrada a Google Drive con el remote rclone `pia-crypt:` (cifrado `crypt` sobre un remote `drive` con alcance `drive.file`; retención 90 días). Se programa a diario a las 08:30 hora del VPS (zona `Europe/Berlin`; 1:30–2:30 a. m. en Colombia) con la entrada `30 8 * * *` en el crontab de `deploy` y registra su salida en `~/backups/pia/backup.log`. Las contraseñas del remote `crypt` deben guardarse también fuera del VPS: sin ellas los respaldos de Drive no se pueden descifrar. Variables opcionales: `BACKUP_DIR`, `RETENCION_LOCAL_DIAS`, `RCLONE_REMOTE` (vacío desactiva la subida) y `RETENCION_REMOTA_DIAS`.
 - Restauración de prueba (verificada el 2026-10-10): el dump incluye `CREATE DATABASE`, así que nunca se carga en `pia-db-1` salvo que se quiera sobrescribir producción. Procedimiento: `docker run -d --name pia-restore-test --network none -e MARIADB_ROOT_PASSWORD=prueba mariadb:11.4`, esperar a `healthcheck.sh --connect`, cargar con `zcat <respaldo>.sql.gz | docker exec -i pia-restore-test mariadb -uroot -pprueba`, comparar conteos de `tips`, `categorias`, `usuarios`, `roles` e `identidades_usuario` contra producción y eliminar con `docker rm -f -v pia-restore-test`.
@@ -429,3 +429,4 @@ Checklist minimo por cambio:
 - 2026-11-22: Nuevo favicon de SmartekSoft (letra "S" blanca gruesa sobre fondo azul degradado, a sangre completa para que destaque): `favicon.svg`, `favicon.ico`, `favicon-32.png` y `apple-touch-icon.png` reemplazan a `code.ico`.
 - 2026-12-05: Sesión ligada a la pestaña: cookie de sesión del navegador, expiración por 5 minutos de inactividad con latido de `js/app.js` cada minuto y cierre de sesión al abrir una pestaña nueva. Versión de recursos: `20261205-01`.
 - 2026-10-10: Se descartan las alertas de respaldo y se cierra la etapa de migración a VPS; los próximos cambios son nuevas funcionalidades.
+- 2026-12-05: La app pasa a `https://tips.smarteksoft.com`: repositorio renombrado a `HarDevKoderPro/tips`, CORS de `api/tips.php` y `api/categorias.php` y verificación de `deploy.yml` apuntan a `tips`. `smarteksoft.com` queda como redirección temporal hasta publicar la landing general.

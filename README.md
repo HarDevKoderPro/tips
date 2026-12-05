@@ -533,7 +533,7 @@ curl -X DELETE "http://localhost/BuscaTips/api/tips.php?id=5"
 
 ### VPS Actual
 
-PIA está operativo en `https://smarteksoft.com` sobre un VPS Contabo con Ubuntu 24.04. La instalación actual usa Docker Compose:
+PIA está operativo en `https://tips.smarteksoft.com` sobre un VPS Contabo con Ubuntu 24.04. La instalación actual usa Docker Compose:
 
 - Caddy actúa como proxy inverso y administra certificados HTTPS de Let's Encrypt.
 - El servicio `app` usa PHP 8.3 con Apache y se comunica con MariaDB por la red Docker interna.
@@ -545,7 +545,7 @@ PIA está operativo en `https://smarteksoft.com` sobre un VPS Contabo con Ubuntu
 
 ### Despliegue Automático con GitHub Actions
 
-El workflow `.github/workflows/deploy.yml` (**Deploy al VPS**) se ejecuta con cada `push` a `main` o manualmente desde la pestaña Actions. Se conecta por SSH al VPS con una llave exclusiva de despliegue y luego verifica que `https://smarteksoft.com` responda.
+El workflow `.github/workflows/deploy.yml` (**Deploy al VPS**) se ejecuta con cada `push` a `main` o manualmente desde la pestaña Actions. Se conecta por SSH al VPS con una llave exclusiva de despliegue y luego verifica que `https://tips.smarteksoft.com` responda.
 
 La llave está restringida en el VPS mediante un comando forzado en `~/.ssh/authorized_keys` del usuario `deploy`, por lo que solo puede ejecutar el despliegue:
 
