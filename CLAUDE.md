@@ -249,7 +249,7 @@ Validaciones relevantes:
 ### 5.5 `api/sesion.php`
 
 - Centraliza la sesión segura y la obtención del usuario autenticado.
-- La cookie `pia_session` y `session.gc_maxlifetime` duran 7 días. Las sesiones se guardan en el sistema de archivos del contenedor, por lo que cada despliegue las reinicia; el inicio automático de Google lo compensa.
+- La sesión dura solo mientras la página está abierta (2026-12-05): la cookie `pia_session` es de sesión del navegador (`lifetime` 0), el servidor la expira tras 5 minutos sin peticiones (`INACTIVIDAD_MAXIMA_S`, marca `ultimo_acceso`) y `js/app.js` envía un latido a `api/auth.php` cada minuto y al volver a la pestaña. Cada pestaña nueva (sin la marca `sts_pestana` en `sessionStorage`) cierra la sesión al cargar, así que al cerrar la pestaña, la ventana o el navegador y volver a la URL siempre se pide la clave maestra. Recargar la misma pestaña conserva la sesión.
 - Todas las operaciones de Tips y categorías exigen sesión autenticada. Las operaciones `POST`, `PUT` y `DELETE` requieren además rol `admin`.
 
 ## 6) Datos y modelo
@@ -427,4 +427,5 @@ Checklist minimo por cambio:
 - 2026-10-10: Retiro de PIA de Colombia Hosting: contraseña de cPanel cambiada, base `tucultur_buscatips_db`, archivos y subdominio `digitalbrain.girabienes.com` eliminados, y acceso MySQL remoto `%.%.%.%` retirado (pendiente 7 cerrado).
 - 2026-10-10: Llave de despliegue regenerada (`github-actions-deploy-2026-10-10b`), actualizado `VPS_SSH_KEY` y retiradas las llaves anteriores del VPS (pendiente 8 cerrado).
 - 2026-11-22: Nuevo favicon de SmartekSoft (letra "S" blanca gruesa sobre fondo azul degradado, a sangre completa para que destaque): `favicon.svg`, `favicon.ico`, `favicon-32.png` y `apple-touch-icon.png` reemplazan a `code.ico`.
+- 2026-12-05: Sesión ligada a la pestaña: cookie de sesión del navegador, expiración por 5 minutos de inactividad con latido de `js/app.js` cada minuto y cierre de sesión al abrir una pestaña nueva. Versión de recursos: `20261205-01`.
 - 2026-10-10: Se descartan las alertas de respaldo y se cierra la etapa de migración a VPS; los próximos cambios son nuevas funcionalidades.

@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261122-22";
+import { iniciarMatrix } from "./efectos.js?v=20261205-01";
 
-const VERSION = "20261122-22";
+const VERSION = "20261205-01";
 const routes = {
   home: document.getElementById("home-screen"),
   clases: document.getElementById("clases-screen"),
@@ -75,6 +75,34 @@ async function consultarSesion() {
   }
   actualizarInterfazSesion();
   resolverRuta();
+}
+
+// Latido: mantiene viva la sesión mientras la página está abierta. Al cerrar la pestaña o el
+// navegador deja de llegar y el servidor la da por terminada (ver INACTIVIDAD_MAXIMA_S).
+async function latidoSesion() {
+  if (!window.piaUsuario) return;
+  try {
+    const json = await (await fetch("api/auth.php")).json();
+    if (json.success && !json.data?.usuario) {
+      window.piaUsuario = null;
+      actualizarInterfazSesion();
+      resolverRuta();
+    }
+  } catch (error) {
+    /* sin red: se reintenta en el próximo latido */
+  }
+}
+
+// Una pestaña nueva (o el navegador recién abierto) no hereda la sesión: siempre pide la clave.
+// sessionStorage se borra al cerrar la pestaña y se conserva al recargarla.
+async function cerrarSesionSiPestanaNueva() {
+  if (sessionStorage.getItem("sts_pestana")) return;
+  sessionStorage.setItem("sts_pestana", "1");
+  try {
+    await pedirAuth({ accion: "logout" });
+  } catch (error) {
+    /* si falla, consultarSesion decide */
+  }
 }
 
 async function cerrarSesion() {
@@ -410,6 +438,7 @@ function configurarNavegacion() {
 }
 
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) latidoSesion();
   const enInicio = !routes.home.classList.contains("screen-hidden") || !routes.apps.classList.contains("screen-hidden");
   if (!document.hidden && window.piaUsuario && enInicio) cargarEstado();
 });
@@ -417,5 +446,6 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("DOMContentLoaded", () => {
   configurarNavegacion();
   configurarPaleta();
-  consultarSesion();
+  cerrarSesionSiPestanaNueva().then(consultarSesion);
+  setInterval(latidoSesion, 60 * 1000);
 });
