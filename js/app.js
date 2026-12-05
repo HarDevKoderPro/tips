@@ -1,19 +1,9 @@
-import { iniciarMatrix } from "./efectos.js?v=20261205-01";
+import { iniciarMatrix } from "./efectos.js?v=20261205-02";
 
-const VERSION = "20261205-01";
-const routes = {
-  home: document.getElementById("home-screen"),
-  clases: document.getElementById("clases-screen"),
-  apps: document.getElementById("apps-screen"),
-  tips: document.getElementById("app"),
-  drive: document.getElementById("drive-screen"),
-};
-const routeByHash = { "#home": "home", "#clases": "clases", "#apps": "apps", "#tips": "tips", "#drive": "drive" };
-
+const VERSION = "20261205-02";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
-let temporizadorEstado = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,33 +19,21 @@ async function asegurarModuloTips() {
   }
 }
 
-function irA(routeName) {
-  Object.values(routes).forEach((el) => el.classList.add("screen-hidden"));
-  routes[routeName].classList.remove("screen-hidden");
-  if (routeName === "home" || routeName === "apps" || routeName === "clases") {
-    campo.activar();
-    iniciarEstado();
-  } else {
-    campo.pausar();
-    detenerEstado();
-  }
-  if (routeName === "tips") asegurarModuloTips();
+// Tips ya no tiene inicio propio: con sesión se entra directo a los tips (el inicio es smarteksoft.com).
+function mostrarTips() {
+  gate.classList.add("hidden");
+  $("app").classList.remove("screen-hidden");
+  campo.pausar();
+  asegurarModuloTips();
 }
 
 function resolverRuta() {
   if (!window.piaUsuario) {
-    Object.values(routes).forEach((el) => el.classList.add("screen-hidden"));
-    detenerEstado();
+    $("app").classList.add("screen-hidden");
     mostrarAcceso();
     return;
   }
-  gate.classList.add("hidden");
-  irA(routeByHash[window.location.hash] || "home");
-}
-
-function navegar(routeName) {
-  if (window.location.hash === `#${routeName}`) resolverRuta();
-  else window.location.hash = routeName;
+  mostrarTips();
 }
 
 /* -------------------------------------------------------------------- sesión */
@@ -113,7 +91,6 @@ async function cerrarSesion() {
     const json = await response.json();
     if (!json.success) throw new Error(json.message);
     window.piaUsuario = null;
-    window.location.hash = "home";
     actualizarInterfazSesion();
     resolverRuta();
   } catch (error) {
@@ -284,54 +261,13 @@ function alternarClave(idCampo, idBoton) {
   $(idBoton).setAttribute("aria-label", visible ? "Ocultar clave" : "Mostrar clave");
 }
 
-/* ------------------------------------------------------------ estado del VPS */
-
-function pintarEstado(e) {
-  for (const app of e.apps) {
-    const tarjeta = document.querySelector(`.card[data-app="${app.id}"]`);
-    if (!tarjeta) continue;
-    tarjeta.dataset.estado = app.en_linea ? "ok" : "caida";
-    tarjeta.querySelector(".app-status-texto").textContent = app.en_linea ? `en línea · ${app.ms} ms` : "sin respuesta";
-  }
-}
-
-async function cargarEstado() {
-  if (!window.piaUsuario || document.hidden) return;
-  try {
-    const response = await fetch("api/estado.php");
-    if (response.status === 401) { window.piaUsuario = null; resolverRuta(); return; }
-    const json = await response.json();
-    if (json.success) pintarEstado(json.data);
-  } catch (error) {
-    console.error("No se pudo leer el estado del sistema:", error);
-  }
-}
-
-function iniciarEstado() {
-  detenerEstado();
-  cargarEstado();
-  temporizadorEstado = window.setInterval(cargarEstado, 15000);
-}
-
-function detenerEstado() {
-  window.clearInterval(temporizadorEstado);
-}
-
 /* ----------------------------------------------------------------- paleta Ctrl+K */
 
 const sinAcentos = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const abrirApp = (host) => () => window.open(`https://${host}`, "_blank", "noopener");
-
 const comandos = [
-  { nombre: "Ir al inicio", clave: "inicio home bienvenida", accion: () => navegar("home") },
-  { nombre: "Abrir Tips", clave: "tips notas", accion: () => navegar("tips") },
-  { nombre: "Abrir Drive", clave: "drive archivos", accion: () => navegar("drive") },
-  { nombre: "Ver Clases", clave: "clases materias", accion: () => navegar("clases") },
-  { nombre: "Ver Mis apps", clave: "apps aplicaciones proyectos", accion: () => navegar("apps") },
-  { nombre: "Abrir Clase: Bases de datos", clave: "clases sql bases datos", accion: abrirApp("basesdatos-compucec.netlify.app") },
-  { nombre: "Abrir RAEE", clave: "raee", accion: abrirApp("raee.smarteksoft.com") },
-  { nombre: "Abrir Soporte", clave: "soporte", accion: abrirApp("soporte.smarteksoft.com") },
-  { nombre: "Abrir Tu Cultura", clave: "tucultura cultura tienda", accion: abrirApp("tucultura.smarteksoft.com") },
+  { nombre: "Crear tip", clave: "nuevo crear tip", accion: () => $("btn-crear-tip").click() },
+  { nombre: "Buscar tip", clave: "buscar filtrar", accion: () => $("buscador").focus() },
+  { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = "https://smarteksoft.com"; } },
   { nombre: "Cerrar sesión", clave: "salir logout cerrar sesion", accion: cerrarSesion },
 ];
 let coincidencias = comandos;
@@ -406,15 +342,7 @@ function configurarPaleta() {
 /* --------------------------------------------------------------------- inicio */
 
 function configurarNavegacion() {
-  $("btn-modulo-tips").addEventListener("click", () => navegar("tips"));
-  $("btn-modulo-drive").addEventListener("click", () => navegar("drive"));
-  $("btn-modulo-clases").addEventListener("click", () => navegar("clases"));
-  $("btn-modulo-apps").addEventListener("click", () => navegar("apps"));
-  $("btn-volver-home-tips").addEventListener("click", () => navegar("home"));
-  $("btn-volver-home-drive").addEventListener("click", () => navegar("home"));
-  $("btn-volver-home-apps").addEventListener("click", () => navegar("home"));
-  $("btn-volver-home-clases").addEventListener("click", () => navegar("home"));
-  $("btn-cerrar-sesion-home").addEventListener("click", cerrarSesion);
+  $("btn-cerrar-sesion-tips").addEventListener("click", cerrarSesion);
   $("in-codigo").name = nombreAlAzar();
   bloquearRelleno("in-codigo");
   bloquearRelleno("in-clave");
@@ -433,14 +361,10 @@ function configurarNavegacion() {
     $("btn-copiar-codigo").textContent = "Copiar código";
     entrar(usuarioPendiente);
   });
-  window.addEventListener("hashchange", resolverRuta);
-  if (!window.location.hash) window.location.hash = "home";
 }
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) latidoSesion();
-  const enInicio = !routes.home.classList.contains("screen-hidden") || !routes.apps.classList.contains("screen-hidden");
-  if (!document.hidden && window.piaUsuario && enInicio) cargarEstado();
 });
 
 document.addEventListener("DOMContentLoaded", () => {

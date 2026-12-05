@@ -14,8 +14,6 @@ body {
   position: relative;
 }
 
-.home-screen,
-.drive-screen,
 #app {
   position: relative;
   z-index: 1;
@@ -26,41 +24,29 @@ body {
 }
 
 
-.btn-home {
-  width: 100%;
+.tips-nav-row {
+  display: flex;
+  gap: 8px;
   margin-bottom: 14px;
+}
+
+.btn-home {
+  flex: 1;
+  display: block;
   padding: 9px 11px;
   border-radius: 5px;
   border: 1px solid #7fdbca;
   background: transparent;
   color: #7fdbca;
   font-weight: 600;
+  font-size: 0.9rem;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.drive-screen {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-}
-
-.drive-placeholder {
-  width: min(760px, 100%);
-  background: rgba(4, 12, 20, 0.88);
-  border: 1px solid rgba(126, 219, 201, 0.35);
-  border-radius: 12px;
-  padding: 24px;
-}
-
-.drive-placeholder h2 {
-  color: #90f0cb;
-  margin-bottom: 12px;
-}
-
-.drive-placeholder p {
-  color: #b6c3d8;
-  margin-bottom: 18px;
+.btn-home.btn-salir {
+  flex: 0 0 auto;
 }
 
 #app {

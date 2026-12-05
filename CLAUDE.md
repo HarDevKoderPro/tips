@@ -1,9 +1,9 @@
 > **AVISO (2026-11-22): este archivo está parcialmente desactualizado.** El proyecto se llama ahora **SmartekSoft**
 > (repo `HarDevKoderPro/tips` desde 2026-12-05, antes `SmarTekSoft` y `buscatips`; carpeta local `D:\DESARROLLO DE SOFTWARE\PROYECTOS\CLAUDE\SmartekSoft`).
 > Cambios posteriores a este texto: el login de Google se eliminó y se entra solo con **clave maestra** + código de recuperación
-> (`api/auth.php`, `api/clave_maestra.php`, `scripts/clave-maestra.php`); el front es la pantalla de inicio con tarjetas
-> (Tips, Drive, Tutoriales, Clases, Herramientas, Mis apps) con el estilo de Mini Editor Web (`css/smarteksoft.css`, `js/efectos.js`);
-> `api/estado.php` informa el estado de las apps. Las secciones que hablan de Google, PIA o BuscaTips son históricas.
+> (`api/auth.php`, `api/clave_maestra.php`, `scripts/clave-maestra.php`). Desde 2026-12-05 la app es **solo Tips**:
+> tras la clave se entra directo a los tips; el inicio con tarjetas (Drive, Clases, Mis apps…) y `api/estado.php` pasaron a la
+> landing `smarteksoft.com` (repo `HarDevKoderPro/smarteksoft`). El acceso conserva el estilo de Mini Editor Web (`css/smarteksoft.css`, `js/efectos.js`). Las secciones que hablan de Google, PIA o BuscaTips son históricas.
 > Contexto vigente y pendientes: memoria de Claude `smarteksoft-sitio-personal.md`.
 
 # CLAUDE.md - Contexto operativo de BuscaTips
@@ -308,7 +308,7 @@ Recursos estáticos: `index.html`, `js/app.js` y `js/script.js` comparten un par
 
 VPS activo:
 
-- Dominio: `https://tips.smarteksoft.com` desde 2026-12-05 (registro A propio en Cloudflare, solo DNS) con HTTPS automático de Let's Encrypt gestionado por Caddy. `https://smarteksoft.com` redirige temporalmente (302) a `tips` mientras se construye la landing general del sitio, que será un proyecto aparte.
+- Dominio: `https://tips.smarteksoft.com` desde 2026-12-05 (registro A propio en Cloudflare, solo DNS) con HTTPS automático de Let's Encrypt gestionado por Caddy. `https://smarteksoft.com` es la landing general (proyecto aparte, `HarDevKoderPro/smarteksoft`), que enlaza a Tips.
 - Servidor: Contabo Cloud VPS con Ubuntu 24.04, Docker, UFW, Fail2ban y acceso SSH por llave para el usuario `deploy`.
 - Proxy: Caddy es el único servicio público en los puertos 80/443 y se conecta a la red Docker externa `proxy`.
 - PIA: `compose.yml` define PHP 8.3/Apache y MariaDB 11.4. El contenedor PHP está conectado a `proxy`; MariaDB permanece en la red interna `pia_internal`.
@@ -430,3 +430,4 @@ Checklist minimo por cambio:
 - 2026-12-05: Sesión ligada a la pestaña: cookie de sesión del navegador, expiración por 5 minutos de inactividad con latido de `js/app.js` cada minuto y cierre de sesión al abrir una pestaña nueva. Versión de recursos: `20261205-01`.
 - 2026-10-10: Se descartan las alertas de respaldo y se cierra la etapa de migración a VPS; los próximos cambios son nuevas funcionalidades.
 - 2026-12-05: La app pasa a `https://tips.smarteksoft.com`: repositorio renombrado a `HarDevKoderPro/tips`, CORS de `api/tips.php` y `api/categorias.php` y verificación de `deploy.yml` apuntan a `tips`. `smarteksoft.com` queda como redirección temporal hasta publicar la landing general.
+- 2026-12-05: Tips queda solo con los tips: se quitan el inicio, Clases, Mis apps, Drive y `api/estado.php` (pasan a la landing `smarteksoft.com`). Con sesión se entra directo a los tips; la barra lateral tiene «← SmartekSoft» (vuelve a la landing) y «Salir». Paleta Ctrl+K: crear tip, buscar, ir a SmartekSoft, cerrar sesión. Versión de recursos: `20261205-02`.
