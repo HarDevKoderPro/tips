@@ -1,5 +1,5 @@
 > **AVISO (2026-11-22): este archivo está parcialmente desactualizado.** El proyecto se llama ahora **SmartekSoft**
-> (repo `HarDevKoderPro/tips` desde 2026-12-05, antes `SmarTekSoft` y `buscatips`; carpeta local `D:\DESARROLLO DE SOFTWARE\PROYECTOS\CLAUDE\SmartekSoft`).
+> (repo `HarDevKoderPro/tips` desde 2026-12-05, antes `SmarTekSoft` y `buscatips`; carpeta local `D:\VPS\apps\tips`).
 > Cambios posteriores a este texto: el login de Google se eliminó y se entra solo con **clave maestra** + código de recuperación
 > (`api/auth.php`, `api/clave_maestra.php`, `scripts/clave-maestra.php`). Desde 2026-12-05 la app es **solo Tips**:
 > tras la clave se entra directo a los tips; el inicio con tarjetas (Drive, Clases, Mis apps…) y `api/estado.php` pasaron a la
