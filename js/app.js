@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261210-01";
+import { iniciarMatrix } from "./efectos.js?v=20261210-02";
 
-const VERSION = "20261210-01";
+const VERSION = "20261210-02";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
@@ -27,10 +27,17 @@ function mostrarTips() {
   asegurarModuloTips();
 }
 
+// Tips es parte de la landing: sin sesión se vuelve a las tarjetas de smarteksoft.com,
+// que pide la clave si hace falta y entra a Tips con un pase.
+const LANDING = "https://smarteksoft.com/";
+function volverALanding() {
+  window.location.replace(LANDING);
+}
+
 function resolverRuta() {
   if (!window.piaUsuario) {
     $("app").classList.add("screen-hidden");
-    mostrarAcceso();
+    volverALanding();
     return;
   }
   mostrarTips();
@@ -51,8 +58,23 @@ async function consultarSesion() {
     console.error("Error al consultar la sesion:", error);
     window.piaUsuario = null;
   }
+  if (window.piaUsuario && (await landingCerrada())) {
+    await pedirAuth({ accion: "logout" }).catch(() => {});
+    window.piaUsuario = null;
+  }
   actualizarInterfazSesion();
   resolverRuta();
+}
+
+// La sesión de Tips depende de la de la landing: si allá se cerró o venció, aquí también.
+// Esta consulta además mantiene viva la sesión de la landing mientras se trabaja en Tips.
+async function landingCerrada() {
+  try {
+    const json = await (await fetch(LANDING + "api/auth.php", { credentials: "include" })).json();
+    return json.success === true && !json.data?.usuario;
+  } catch (error) {
+    return false; /* sin red o landing caída: no se cierra nada */
+  }
 }
 
 // Latido: mantiene viva la sesión mientras la página está abierta. Al cerrar la pestaña o el
@@ -61,7 +83,9 @@ async function latidoSesion() {
   if (!window.piaUsuario) return;
   try {
     const json = await (await fetch("api/auth.php")).json();
-    if (json.success && !json.data?.usuario) {
+    const cerrada = (json.success && !json.data?.usuario) || (await landingCerrada());
+    if (cerrada) {
+      await pedirAuth({ accion: "logout" }).catch(() => {});
       window.piaUsuario = null;
       actualizarInterfazSesion();
       resolverRuta();
@@ -110,8 +134,7 @@ async function cerrarSesion() {
     const json = await response.json();
     if (!json.success) throw new Error(json.message);
     window.piaUsuario = null;
-    actualizarInterfazSesion();
-    resolverRuta();
+    volverALanding();
   } catch (error) {
     console.error("Error al cerrar sesion:", error);
     alert("No fue posible cerrar la sesion.");
@@ -286,7 +309,7 @@ const sinAcentos = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const comandos = [
   { nombre: "Crear tip", clave: "nuevo crear tip", accion: () => $("btn-crear-tip").click() },
   { nombre: "Buscar tip", clave: "buscar filtrar", accion: () => $("buscador").focus() },
-  { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = "https://smarteksoft.com"; } },
+  { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = LANDING; } },
   { nombre: "Cerrar sesión", clave: "salir logout cerrar sesion", accion: cerrarSesion },
 ];
 let coincidencias = comandos;
