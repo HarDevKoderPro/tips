@@ -87,11 +87,11 @@ body {
 .md code { font-family: Consolas, "JetBrains Mono", monospace; font-size: .92em; background: #121a22; border-radius: 4px; padding: 1px 5px; }
 .md mark { background: rgba(173, 219, 103, .2); color: var(--c-codigo); border-radius: 3px; padding: 0 2px; }
 
-.bloque-codigo { position: relative; margin: 8px 0; }
+.bloque-codigo { display: flex; flex-direction: column; margin: 8px 0; }
 .bloque-codigo pre { background: #0b1015; border: 1px solid var(--c-caja-borde); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
 .bloque-codigo pre code { background: none; padding: 0; color: var(--c-codigo); font-size: 13.5px; line-height: 1.5; }
 .btn-copiar {
-  position: absolute; top: 6px; right: 6px; background: #0c1116; color: var(--c-suave);
+  order: -1; align-self: flex-end; margin-bottom: 4px; background: transparent; color: var(--c-suave);
   border: 1px solid var(--c-caja-borde); border-radius: 5px; font: 11px "Segoe UI", sans-serif; padding: 2px 8px; cursor: pointer;
 }
 .btn-copiar:hover { color: var(--c-texto); }

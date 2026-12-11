@@ -445,3 +445,4 @@ Checklist minimo por cambio:
 - 2026-12-11: Botón «+ Nueva consulta» (y Esc con la caja vacía) para limpiar y empezar de nuevo. Versión de recursos: `20261211-03`.
 - 2026-12-11: Lo buscado permanece en la caja para corregirlo; al borrarlo todo se limpia la pantalla. Se quita la burbuja con la consulta. Versión de recursos: `20261211-04`.
 - 2026-12-11: Se quitan los botones «+ Nueva consulta» y la flecha de buscar: la consulta se ejecuta con Enter y se limpia borrando el texto. Versión de recursos: `20261211-05`.
+- 2026-12-11: El botón Copiar queda fuera del bloque de código, arriba a la derecha. Versión de recursos: `20261211-06`.
