@@ -105,7 +105,7 @@ body {
 .hljs-variable, .hljs-params { color: #d6deeb; }
 
 /* Caja para escribir */
-.consulta-caja { width: 100%; max-width: 720px; background: var(--c-caja); border: 1px solid var(--c-caja-borde); border-radius: 16px; padding: 14px 16px 10px; transition: border-color .15s; }
+.consulta-caja { position: relative; width: 100%; max-width: 720px; background: var(--c-caja); border: 1px solid var(--c-caja-borde); border-radius: 16px; padding: 14px 16px 10px; transition: border-color .15s; }
 .consulta:not(.vacia) .consulta-caja { max-width: 760px; }
 .consulta-caja:focus-within { border-color: #2c4050; }
 .consulta-caja textarea {
@@ -128,3 +128,17 @@ body {
   .respuesta-titulo { font-size: 16px; }
   .md { font-size: 14.5px; }
 }
+
+/* Lista de tips relacionados mientras se escribe */
+.sugerencias {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5;
+  list-style: none; max-height: min(320px, 45vh); overflow-y: auto;
+  background: #0c1116; border: 1px solid #2c4050; border-radius: 12px; padding: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55); scrollbar-width: thin; scrollbar-color: #1a232d transparent;
+}
+.consulta:not(.vacia) .sugerencias { top: auto; bottom: calc(100% + 6px); }
+.sugerencias[hidden] { display: none; }
+.sugerencias li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.sugerencias li.activo { background: rgba(127, 219, 202, .1); }
+.sug-nombre { color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sug-cat { color: var(--c-suave); font-size: 12px; white-space: nowrap; flex-shrink: 0; }

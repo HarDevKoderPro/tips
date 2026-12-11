@@ -145,16 +145,20 @@ function pintarTip(cuadro, tip, otros, palabras) {
   }
 }
 
-async function consultar(texto) {
+async function consultar(texto, elegido = null) {
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
-  conversacion.append(crear("div", "mensaje-yo", texto));
+  // Cada consulta reemplaza a la anterior.
+  conversacion.replaceChildren(crear("div", "mensaje-yo", elegido ? elegido.nombre : texto));
 
   let cuadro;
   try {
     await cargarTips();
     const { palabras, resultados } = buscar(texto);
-    if (!resultados.length) {
+    if (elegido) {
+      cuadro = crear("div", "respuesta");
+      pintarTip(cuadro, elegido, resultados.filter((t) => t !== elegido).slice(0, 5), palabras);
+    } else if (!resultados.length) {
       cuadro = crear("div", "sin-resultados");
       cuadro.append("No hay tips sobre ", crear("b", "", texto), ".", document.createElement("br"), "Puedes pedirle a Claude que cree uno: ");
       const a = crear("a", "", "Abrir Claude ↗");
@@ -169,7 +173,65 @@ async function consultar(texto) {
     cuadro = crear("div", "sin-resultados", "No se pudieron cargar los tips. Recarga la página.");
   }
   conversacion.append(cuadro);
-  cuadro.previousElementSibling.scrollIntoView({ block: "start", behavior: "smooth" });
+  conversacion.scrollTop = 0;
+}
+
+/* ------------------------------------------------------------ sugerencias */
+
+let sugeridos = [];
+let activo = -1;
+
+function cerrarSugerencias() {
+  const lista = $("sugerencias");
+  lista.hidden = true;
+  lista.replaceChildren();
+  sugeridos = [];
+  activo = -1;
+  $("in-consulta").setAttribute("aria-expanded", "false");
+  $("in-consulta").removeAttribute("aria-activedescendant");
+}
+
+function marcarActivo(indice) {
+  const items = $("sugerencias").children;
+  if (!items.length) return;
+  activo = (indice + items.length) % items.length;
+  [...items].forEach((li, i) => li.classList.toggle("activo", i === activo));
+  items[activo].scrollIntoView({ block: "nearest" });
+  $("in-consulta").setAttribute("aria-activedescendant", items[activo].id);
+}
+
+async function sugerir(texto) {
+  if (!texto.trim()) return cerrarSugerencias();
+  try { await cargarTips(); } catch { return; }
+  if ($("in-consulta").value !== texto) return; // el usuario siguió escribiendo
+  const { resultados } = buscar(texto);
+  const lista = $("sugerencias");
+  lista.replaceChildren();
+  sugeridos = resultados.slice(0, 8);
+  activo = -1;
+  if (!sugeridos.length) return cerrarSugerencias();
+  sugeridos.forEach((tip, i) => {
+    const li = crear("li");
+    li.id = `sug-${i}`;
+    li.setAttribute("role", "option");
+    li.append(crear("span", "sug-nombre", tip.nombre), crear("span", "sug-cat", tip.categoria_nombre || "sin categoría"));
+    li.addEventListener("mousedown", (e) => { e.preventDefault(); elegir(i); });
+    li.addEventListener("mousemove", () => { if (activo !== i) marcarActivo(i); });
+    lista.append(li);
+  });
+  lista.hidden = false;
+  $("in-consulta").setAttribute("aria-expanded", "true");
+}
+
+function elegir(indice) {
+  const area = $("in-consulta");
+  const tip = sugeridos[indice];
+  const texto = area.value.trim();
+  if (!tip) return;
+  area.value = "";
+  ajustarAlto(area);
+  cerrarSugerencias();
+  consultar(texto, tip);
 }
 
 /* ------------------------------------------------------------------ caja */
@@ -184,19 +246,35 @@ function iniciar() {
   const area = $("in-consulta");
   if (!form || form.dataset.listo) return;
   form.dataset.listo = "1";
-  area.addEventListener("input", () => ajustarAlto(area));
+  let espera;
+  area.addEventListener("input", () => {
+    ajustarAlto(area);
+    clearTimeout(espera);
+    espera = setTimeout(() => sugerir(area.value), 120);
+  });
   area.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    const abierta = !$("sugerencias").hidden;
+    if (abierta && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
-      form.requestSubmit();
+      marcarActivo(activo + (e.key === "ArrowDown" ? 1 : -1) + (activo < 0 && e.key === "ArrowUp" ? 1 : 0));
+    } else if (abierta && e.key === "Escape") {
+      e.preventDefault();
+      cerrarSugerencias();
+    } else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (abierta && activo >= 0) elegir(activo);
+      else form.requestSubmit();
     }
   });
+  area.addEventListener("blur", () => setTimeout(cerrarSugerencias, 100));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const texto = area.value.trim();
     if (!texto) return;
+    clearTimeout(espera);
     area.value = "";
     ajustarAlto(area);
+    cerrarSugerencias();
     consultar(texto);
   });
   cargarTips().catch(() => {});
