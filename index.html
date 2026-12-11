@@ -9,8 +9,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <title>Tips · SmartekSoft</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205-02" />
-  <link rel="stylesheet" href="css/smarteksoft.css?v=20261205-02" />
+  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-01" />
+  <link rel="stylesheet" href="css/consulta.css?v=20261211-01" />
   <link rel="icon" href="./images/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="./images/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="shortcut icon" href="./images/favicon.ico?v=2" />
@@ -21,55 +21,23 @@
   <canvas id="campo" aria-hidden="true"></canvas>
 
   <div id="app" class="screen-hidden">
-    <aside id="sidebar">
-      <div class="tips-title-row">
-        <h1>Tips</h1>
+    <header class="consulta-barra">
+      <a class="consulta-enlace" href="https://smarteksoft.com/">&larr; SmartekSoft</a>
+      <button id="btn-cerrar-sesion-tips" class="consulta-enlace" type="button">Salir</button>
+    </header>
+    <main id="consulta" class="consulta vacia">
+      <div id="conversacion" class="conversacion" aria-live="polite"></div>
+      <div class="consulta-inicio">
+        <h1 class="consulta-saludo">¿Qué necesitas <span>consultar</span>?</h1>
       </div>
-      <div class="tips-nav-row">
-        <a class="btn-home" href="https://smarteksoft.com/">&larr; SmartekSoft</a>
-        <button id="btn-cerrar-sesion-tips" class="btn-home btn-salir" type="button">Salir</button>
-      </div>
-
-      <!-- Acciones sólo visibles en DESKTOP -->
-      <div class="sidebar-actions desktop-only">
-        <button id="btn-crear-tip" class="btn-primary">+ Crear Tip</button>
-        <button id="btn-gestionar-categorias" class="btn-secondary" type="button">Gestionar categorias</button>
-      </div>
-
-      <hr class="separator desktop-only" />
-
-      <!-- CABECERA BUSCADOR: común, pero con controles mobile -->
-      <div class="search-header">
-        <div class="search-wrapper">
-          <input type="text" id="buscador" placeholder="Buscar por nombre..." autocomplete="off" />
+      <form id="form-consulta" class="consulta-caja" autocomplete="off">
+        <textarea id="in-consulta" rows="1" placeholder="Escribe lo que buscas… (ej. deshacer cambios en git)" aria-label="Qué necesitas consultar" spellcheck="false"></textarea>
+        <div class="consulta-pie">
+          <span id="consulta-total"></span>
+          <button class="consulta-enviar" type="submit" aria-label="Buscar">&uarr;</button>
         </div>
-
-        <!-- Botón para mostrar/ocultar resultados en MOBILE -->
-        <button id="btn-toggle-resultados" class="mobile-only toggle-resultados-btn"
-          aria-label="Mostrar/Ocultar resultados">
-          <span class="chevron"></span>
-        </button>
-      </div>
-
-      <div class="category-filter-row">
-        <select id="filtro-categoria" class="category-select" aria-label="Filtrar tips por categoria">
-          <option value="">Todas las categorias</option>
-        </select>
-        <button id="btn-toggle-tips" class="btn-toggle-tips" type="button" aria-label="Ocultar tips" title="Ocultar tips">
-          <span class="toggle-tips-icon" aria-hidden="true"></span>
-        </button>
-      </div>
-
-      <!-- CONTENEDOR RESULTADOS (columna lateral en desktop, panel deslizante en mobile) -->
-      <div id="resultados-container">
-        <table id="resultados">
-          <tbody id="resultados-body"></tbody>
-        </table>
-      </div>
-    </aside>
-
-    <!-- Panel principal de contenido / visor -->
-    <main id="contenido"></main>
+      </form>
+    </main>
   </div>
 
   <!-- ACCESO RESTRINGIDO: pantalla completa mientras no hay sesión -->
@@ -131,7 +99,7 @@
     <div class="palette-box">
       <label class="palette-input">
         <span aria-hidden="true">&gt;_</span>
-        <input id="paleta-input" type="text" placeholder="Escribe un comando: crear, smarteksoft, salir…" autocomplete="off" spellcheck="false" />
+        <input id="paleta-input" type="text" placeholder="Escribe un comando: buscar, smarteksoft, salir…" autocomplete="off" spellcheck="false" />
       </label>
       <ul id="paleta-lista" class="palette-list" role="listbox"></ul>
       <p class="palette-hint">↑ ↓ moverse · Enter ejecutar · Esc cerrar</p>
@@ -141,7 +109,7 @@
   <!-- Marked.js para renderizar Markdown -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script src="js/app.js?v=20261210-02" type="module" defer></script>
+  <script src="js/app.js?v=20261211-01" type="module" defer></script>
 </body>
 
 </html>

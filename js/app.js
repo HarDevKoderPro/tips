@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261210-02";
+import { iniciarMatrix } from "./efectos.js?v=20261211-01";
 
-const VERSION = "20261210-02";
+const VERSION = "20261211-01";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 async function asegurarModuloTips() {
   if (tipsModuleLoaded) return;
   try {
-    await import(`./script.js?v=${VERSION}`);
+    await import(`./consulta.js?v=${VERSION}`);
     tipsModuleLoaded = true;
   } catch (error) {
     console.error("No se pudo cargar el modulo Tips:", error);
@@ -24,7 +24,7 @@ function mostrarTips() {
   gate.classList.add("hidden");
   $("app").classList.remove("screen-hidden");
   campo.pausar();
-  asegurarModuloTips();
+  asegurarModuloTips().then(() => $("in-consulta")?.focus());
 }
 
 // Tips es parte de la landing: sin sesión se vuelve a las tarjetas de smarteksoft.com,
@@ -307,8 +307,7 @@ function alternarClave(idCampo, idBoton) {
 
 const sinAcentos = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const comandos = [
-  { nombre: "Crear tip", clave: "nuevo crear tip", accion: () => $("btn-crear-tip").click() },
-  { nombre: "Buscar tip", clave: "buscar filtrar", accion: () => $("buscador").focus() },
+  { nombre: "Buscar en los tips", clave: "buscar consultar", accion: () => $("in-consulta").focus() },
   { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = LANDING; } },
   { nombre: "Cerrar sesión", clave: "salir logout cerrar sesion", accion: cerrarSesion },
 ];
