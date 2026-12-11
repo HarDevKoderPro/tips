@@ -475,6 +475,137 @@ function pintarPropuesta(cuadro, texto) {
   cuadro.append(acciones);
 }
 
+/* ------------------------------------------------------------ mini editor */
+
+const PREFIJO_LISTA = /^(\s*)(?:(\d+)\.|[-*])\s/;
+
+function lineasSeleccionadas(area) {
+  const v = area.value;
+  const inicio = v.lastIndexOf("\n", area.selectionStart - 1) + 1;
+  let fin = v.indexOf("\n", area.selectionEnd);
+  if (fin < 0) fin = v.length;
+  return { inicio, fin, lineas: v.slice(inicio, fin).split("\n") };
+}
+
+function reemplazar(area, inicio, fin, texto, cursorInicio, cursorFin) {
+  area.focus();
+  area.setRangeText(texto, inicio, fin, "end");
+  if (cursorInicio !== undefined) area.setSelectionRange(cursorInicio, cursorFin ?? cursorInicio);
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+// Pone (o cambia) un prefijo al comienzo de cada línea seleccionada: subtítulo, viñeta o paso numerado.
+function prefijarLineas(area, prefijo, numerar = false) {
+  const { inicio, fin, lineas } = lineasSeleccionadas(area);
+  let n = 0;
+  const nuevas = lineas.map((l) => {
+    if (!l.trim() && lineas.length > 1) return l;
+    const limpio = l.replace(PREFIJO_LISTA, "$1").replace(/^#{1,6}\s/, "");
+    n += 1;
+    return (numerar ? `${n}. ` : prefijo) + limpio.trimStart();
+  });
+  const texto = nuevas.join("\n");
+  reemplazar(area, inicio, fin, texto, inicio + texto.length);
+}
+
+function envolver(area, antes, despues, ejemplo) {
+  const { selectionStart: a, selectionEnd: b, value: v } = area;
+  const elegido = v.slice(a, b) || ejemplo;
+  reemplazar(area, a, b, antes + elegido + despues, a + antes.length, a + antes.length + elegido.length);
+}
+
+// Enter dentro de una lista agrega el siguiente paso o viñeta; Enter en un elemento vacío termina la lista.
+function continuarLista(e, area) {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing || area.selectionStart !== area.selectionEnd) return;
+  const v = area.value;
+  const pos = area.selectionStart;
+  const inicio = v.lastIndexOf("\n", pos - 1) + 1;
+  const linea = v.slice(inicio, pos);
+  const m = linea.match(/^(\s*)(?:(\d+)\.|([-*]))\s(.*)$/);
+  if (!m) return;
+  e.preventDefault();
+  if (!m[4].trim()) {
+    reemplazar(area, inicio, pos, "", inicio);
+    return;
+  }
+  const siguiente = m[2] ? `${Number(m[2]) + 1}. ` : `${m[3]} `;
+  const texto = `\n${m[1]}${siguiente}`;
+  reemplazar(area, pos, pos, texto, pos + texto.length);
+}
+
+function miniEditor(valor, filas) {
+  const caja = crear("div", "mini-editor");
+  const barra = crear("div", "mini-barra");
+  barra.setAttribute("role", "toolbar");
+  barra.setAttribute("aria-label", "Formato del contenido");
+  const area = crear("textarea");
+  Object.assign(area, { rows: filas, value: valor, placeholder: "Escribe el contenido. Usa la barra para subtítulos, pasos, viñetas y código." });
+  area.setAttribute("aria-label", "Contenido del tip");
+  const vista = crear("div", "md mini-vista");
+  vista.hidden = true;
+  const formato = [];
+  const boton = (html, titulo, accion, clase = "") => {
+    const b = crear("button", `mini-btn ${clase}`.trim());
+    b.type = "button";
+    b.title = titulo;
+    b.setAttribute("aria-label", titulo);
+    b.innerHTML = html;
+    b.addEventListener("click", accion);
+    barra.append(b);
+    return b;
+  };
+  formato.push(
+    boton("Subtítulo", "Subtítulo", () => prefijarLineas(area, "## ")),
+    boton("<b>N</b>", "Negrita", () => envolver(area, "**", "**", "texto")),
+    boton("1. Pasos", "Lista numerada de pasos", () => prefijarLineas(area, "", true)),
+    boton("• Viñetas", "Lista con viñetas", () => prefijarLineas(area, "- ")),
+    boton("<code>`código`</code>", "Código dentro del texto", () => envolver(area, "`", "`", "código")),
+    boton("Bloque de código", "Bloque de código", () => {
+      const { selectionStart: a, value: v } = area;
+      const salto = a > 0 && v[a - 1] !== "\n" ? "\n" : "";
+      envolver(area, `${salto}\`\`\`\n`, "\n\`\`\`\n", "comando");
+    }),
+  );
+  const previa = boton("Vista previa", "Ver cómo quedará el tip", () => {
+    const viendo = vista.hidden;
+    vista.hidden = !viendo;
+    area.hidden = viendo;
+    formato.forEach((b) => { b.disabled = viendo; });
+    previa.textContent = viendo ? "Seguir editando" : "Vista previa";
+    previa.classList.toggle("activo", viendo);
+    if (viendo) {
+      vista.innerHTML = window.marked ? window.marked.parse(area.value || "_(sin contenido)_") : "";
+      prepararCodigo(vista);
+    } else {
+      area.focus();
+    }
+  }, "derecha");
+  area.addEventListener("keydown", (e) => continuarLista(e, area));
+  caja.append(barra, area, vista);
+  return { elemento: caja, area };
+}
+
+function bloqueContenido(editor) {
+  const div = crear("div", "campo");
+  div.append(crear("span", "", "Contenido"), editor);
+  return div;
+}
+
+// Abre el formulario vacío para crear un tip desde el botón «+ Nuevo tip».
+function nuevoTip() {
+  marcarCategorias(false);
+  $("consulta").classList.remove("vacia");
+  const cuadro = crear("div");
+  $("conversacion").replaceChildren(cuadro);
+  const salir = () => {
+    const texto = $("in-consulta").value.trim();
+    if (texto) consultar(texto);
+    else limpiar();
+  };
+  pintarEditor(cuadro, { alCancelar: salir, alGuardar: (t) => pintarTip(cuadro, t, { aviso: "✓ Tip guardado" }) });
+  $("conversacion").scrollTop = 0;
+}
+
 // Formulario para crear (sin tip) o editar (con tip).
 function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar }) {
   cuadro.replaceChildren();
@@ -484,8 +615,8 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
   const nombre = crear("input");
   Object.assign(nombre, { value: tip ? tip.nombre : tituloPropuesto(texto), maxLength: 255, placeholder: "Título del tip" });
   const sel = selectorCategoria(tip?.categoria_id);
-  const contenido = crear("textarea");
-  Object.assign(contenido, { rows: tip ? 16 : 9, value: tip ? tip.contenido : "", placeholder: "Contenido en Markdown (usa ``` para los bloques de código)" });
+  const editor = miniEditor(tip ? tip.contenido : "", tip ? 16 : 12);
+  const contenido = editor.area;
   const error = crear("p", "form-error");
   const guardar = crear("button", "btn-propuesta principal", tip ? "Guardar cambios" : "Guardar tip");
   guardar.type = "submit";
@@ -495,9 +626,9 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
   const campo = (etiqueta, control) => { const l = crear("label", "campo"); l.append(crear("span", "", etiqueta), control); return l; };
   const botones = crear("div", "propuesta-acciones");
   botones.append(guardar, cancelar);
-  form.append(crear("p", "propuesta-sub", tip ? `Editar tip ${tip.id}` : "Nuevo tip"), campo("Título", nombre), campo("Categoría", sel.elemento), campo("Contenido", contenido), error, botones);
+  form.append(crear("p", "propuesta-sub", tip ? `Editar tip ${tip.id}` : "Nuevo tip"), campo("Título", nombre), campo("Categoría", sel.elemento), bloqueContenido(editor.elemento), error, botones);
   cuadro.append(form);
-  (tip ? nombre : contenido).focus();
+  (tip || !texto ? nombre : contenido).focus();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -558,6 +689,7 @@ function iniciar() {
     if (texto) consultar(texto);
   });
   $("btn-categorias").addEventListener("click", alternarCategorias);
+  $("btn-nuevo-tip").addEventListener("click", nuevoTip);
   cargarTips().catch(() => {});
   area.focus();
 }

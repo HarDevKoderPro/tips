@@ -220,3 +220,27 @@ body {
 .cabeza-cat .lista-cabeza { margin: 0; }
 .cerrar-cat { background: none; border: 0; color: var(--c-suave); font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
 .cerrar-cat:hover { color: var(--c-fuerte); background: var(--c-campo); }
+
+/* Botón «+ Nuevo tip» */
+.consulta-nuevo {
+  background: transparent; border: 1px solid var(--c-borde-fuerte); color: var(--c-acento); border-radius: 16px;
+  font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer;
+}
+.consulta-nuevo:hover { border-color: var(--c-acento); background: rgba(108, 182, 255, .08); }
+
+/* Mini editor del contenido */
+.mini-editor { border: 1px solid var(--c-caja-borde); border-radius: 8px; background: var(--c-campo); overflow: hidden; }
+.mini-editor:focus-within { border-color: var(--c-acento); }
+.mini-barra { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-bottom: 1px solid var(--c-caja-borde); background: var(--c-caja); }
+.mini-btn {
+  background: transparent; border: 1px solid transparent; color: var(--c-texto); border-radius: 6px;
+  padding: 4px 9px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.mini-btn:hover:not(:disabled) { border-color: var(--c-borde-fuerte); color: var(--c-fuerte); }
+.mini-btn:disabled { opacity: .35; cursor: default; }
+.mini-btn code { font-family: Consolas, monospace; font-size: 12px; }
+.mini-btn.derecha { margin-left: auto; color: var(--c-acento); }
+.mini-btn.activo { border-color: var(--c-acento); }
+.form-tip .mini-editor textarea { border: 0; border-radius: 0; background: transparent; display: block; }
+.form-tip .mini-editor textarea:focus { border: 0; }
+.mini-vista { padding: 12px 14px; min-height: 200px; max-height: 50vh; overflow-y: auto; }
