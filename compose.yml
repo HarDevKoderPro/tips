@@ -9,6 +9,8 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASS: ${DB_PASS}
+      # Secreto del pase desde la landing: solo en el .env del servidor (fuera de Git).
+      PASE_SECRETO: ${PASE_SECRETO:-}
     depends_on:
       db:
         condition: service_healthy

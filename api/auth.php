@@ -3,6 +3,7 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/sesion.php';
 require_once __DIR__ . '/clave_maestra.php';
+require_once __DIR__ . '/pase.php';
 
 // Freno a intentos de ingreso: 10 fallos por IP cada 15 minutos,
 // y 20 por tipo de intento (clave maestra / recuperacion) para frenar ataques repartidos.
@@ -33,6 +34,9 @@ try {
     }
     if ($accion === 'recuperar') {
         recuperarClave($datos);
+    }
+    if ($accion === 'pase') {
+        iniciarSesionConPase($datos);
     }
     if ($accion === 'logout') {
         cerrarSesion();
@@ -119,6 +123,32 @@ function iniciarSesionConClave(array $datos): void
 
     $stmt = $db->prepare('DELETE FROM intentos_login WHERE ip = :ip');
     $stmt->execute([':ip' => $ip]);
+
+    guardarUsuarioSesion($adminId);
+    responderJSON(200, true, obtenerUsuarioSesion(), 'Inicio de sesion realizado.');
+}
+
+// Entrada desde la landing con un pase de un solo uso (ver api/pase.php).
+function iniciarSesionConPase(array $datos): void
+{
+    $db = obtenerConexion();
+    asegurarTablaIntentos($db);
+    $ip = ipCliente();
+
+    if (demasiadosFallos($db, $ip, 'pase')) {
+        responderJSON(429, false, null, 'Demasiados intentos. Espera ' . VENTANA_MINUTOS . ' minutos e intenta de nuevo.');
+    }
+
+    $pase = verificarPase((string) ($datos['pase'] ?? ''));
+    if (!$pase || !marcarPaseUsado($db, $pase['n'], $pase['exp'])) {
+        registrarFallo($db, $ip, 'pase');
+        responderJSON(401, false, null, 'El pase no es valido o ya vencio.');
+    }
+
+    $adminId = idAdministrador($db);
+    if (!$adminId) {
+        responderJSON(500, false, null, 'No hay un administrador activo para abrir la sesion.');
+    }
 
     guardarUsuarioSesion($adminId);
     responderJSON(200, true, obtenerUsuarioSesion(), 'Inicio de sesion realizado.');

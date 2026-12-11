@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261205-02";
+import { iniciarMatrix } from "./efectos.js?v=20261210-01";
 
-const VERSION = "20261205-02";
+const VERSION = "20261210-01";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
@@ -78,6 +78,25 @@ async function cerrarSesionSiPestanaNueva() {
   sessionStorage.setItem("sts_pestana", "1");
   try {
     await pedirAuth({ accion: "logout" });
+  } catch (error) {
+    /* si falla, consultarSesion decide */
+  }
+}
+
+// Pase de un solo uso que trae la landing en el fragmento (#pase=…): se quita de la barra de
+// direcciones de inmediato y se canjea por la sesión. Si no sirve, se pide la clave como siempre.
+function tomarPase() {
+  const coincide = window.location.hash.match(/^#pase=([A-Za-z0-9_.-]{1,512})$/);
+  if (!coincide) return null;
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+  return coincide[1];
+}
+
+async function entrarConPase(pase) {
+  sessionStorage.setItem("sts_pestana", "1");
+  try {
+    const json = await pedirAuth({ accion: "pase", pase });
+    if (!json.success) await pedirAuth({ accion: "logout" });
   } catch (error) {
     /* si falla, consultarSesion decide */
   }
@@ -370,6 +389,7 @@ document.addEventListener("visibilitychange", () => {
 document.addEventListener("DOMContentLoaded", () => {
   configurarNavegacion();
   configurarPaleta();
-  cerrarSesionSiPestanaNueva().then(consultarSesion);
+  const pase = tomarPase();
+  (pase ? entrarConPase(pase) : cerrarSesionSiPestanaNueva()).then(consultarSesion);
   setInterval(latidoSesion, 60 * 1000);
 });
