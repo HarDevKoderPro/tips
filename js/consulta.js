@@ -413,7 +413,7 @@ function pintarTip(cuadro, tip, { palabras = [], volver = null, aviso = "" } = {
   else md.textContent = tip.contenido;
   // El título ya se muestra arriba: se quita el primer encabezado si lo repite.
   const primero = md.firstElementChild;
-  if (primero && /^H[12]$/.test(primero.tagName) && normalizar(primero.textContent).trim() === tip._titulo.trim()) primero.remove();
+  if (primero && /^H[1-4]$/.test(primero.tagName) && normalizar(primero.textContent).trim() === tip._titulo.trim()) primero.remove();
   resaltar(md, palabras);
   prepararCodigo(md);
   cuadro.append(md);
