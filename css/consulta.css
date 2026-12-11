@@ -137,7 +137,6 @@ body {
 .item-tip:hover, .item-tip:focus-visible { background: rgba(127, 219, 202, .07); outline: none; }
 .item-nombre { color: #7fdbca; font-size: 15px; font-weight: 600; }
 .item-cat { color: var(--c-suave); font-size: 12px; white-space: nowrap; align-self: center; }
-.item-extracto { grid-column: 1 / -1; color: #a8b3bd; font-size: 13px; line-height: 1.5; }
 .item-tip mark { background: rgba(173, 219, 103, .2); color: var(--c-codigo); border-radius: 3px; padding: 0 2px; }
 .volver-lista { background: none; border: 0; color: var(--c-titulo); font: inherit; font-size: 13px; cursor: pointer; padding: 0; margin-bottom: 10px; }
 .volver-lista:hover { text-decoration: underline; }

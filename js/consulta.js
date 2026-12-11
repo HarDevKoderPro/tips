@@ -137,22 +137,6 @@ function resaltar(raiz, palabras) {
   }
 }
 
-// Fragmento del contenido alrededor de la primera coincidencia, sin marcas de Markdown.
-function fragmento(tip, palabras) {
-  const plano = String(tip.contenido).replace(/^\s*#{1,2}\s[^\n]*\n/, "").replace(/```[\s\S]*?```/g, (b) => b.replace(/```\w*/g, " ")).replace(/[#*_>`|]+/g, " ").replace(/\s+/g, " ").trim();
-  const norm = normalizar(plano);
-  let pos = -1;
-  for (const p of palabras) {
-    const m = new RegExp(`(?<![\\p{L}\\p{N}])${escapar(p)}(?![\\p{L}\\p{N}])`, "u").exec(norm);
-    const i = m ? m.index : -1;
-    if (i >= 0 && (pos < 0 || i < pos)) pos = i;
-  }
-  if (pos < 0) return plano.slice(0, 140) + (plano.length > 140 ? "…" : "");
-  const inicio = Math.max(0, pos - 50);
-  const fin = Math.min(plano.length, pos + 110);
-  return (inicio > 0 ? "…" : "") + plano.slice(inicio, fin).trim() + (fin < plano.length ? "…" : "");
-}
-
 const ICONO_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 const ICONO_LISTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
@@ -198,10 +182,8 @@ function pintarLista(cuadro, resultados, palabras, nota = "") {
     const b = crear("button", "item-tip");
     b.type = "button";
     const nombre = crear("span", "item-nombre", tip.nombre);
-    const extracto = crear("span", "item-extracto", fragmento(tip, palabras));
     resaltar(nombre, palabras);
-    resaltar(extracto, palabras);
-    b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"), extracto);
+    b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"));
     b.addEventListener("click", () => pintarTip(cuadro, tip, resultados, palabras, nota));
     li.append(b);
     lista.append(li);
