@@ -9,8 +9,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <title>Tips · SmartekSoft</title>
-  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-04" />
-  <link rel="stylesheet" href="css/consulta.css?v=20261211-04" />
+  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-05" />
+  <link rel="stylesheet" href="css/consulta.css?v=20261211-05" />
   <link rel="icon" href="./images/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="./images/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="shortcut icon" href="./images/favicon.ico?v=2" />
@@ -23,10 +23,7 @@
   <div id="app" class="screen-hidden">
     <header class="consulta-barra">
       <a class="consulta-enlace" href="https://smarteksoft.com/">&larr; SmartekSoft</a>
-      <div class="consulta-derecha">
-        <button id="btn-nueva-consulta" class="consulta-nueva" type="button" hidden>+ Nueva consulta</button>
-        <button id="btn-cerrar-sesion-tips" class="consulta-enlace" type="button">Salir</button>
-      </div>
+      <button id="btn-cerrar-sesion-tips" class="consulta-enlace" type="button">Salir</button>
     </header>
     <main id="consulta" class="consulta vacia">
       <div id="conversacion" class="conversacion" aria-live="polite"></div>
@@ -38,7 +35,7 @@
         <textarea id="in-consulta" rows="1" role="combobox" aria-controls="sugerencias" aria-expanded="false" aria-autocomplete="list" placeholder="Escribe lo que buscas… (ej. deshacer cambios en git)" aria-label="Qué necesitas consultar" spellcheck="false"></textarea>
         <div class="consulta-pie">
           <span id="consulta-total"></span>
-          <button class="consulta-enviar" type="submit" aria-label="Buscar">&uarr;</button>
+          <span>Enter para buscar</span>
         </div>
       </form>
     </main>
@@ -113,7 +110,7 @@
   <!-- Marked.js para renderizar Markdown -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script src="js/app.js?v=20261211-04" type="module" defer></script>
+  <script src="js/app.js?v=20261211-05" type="module" defer></script>
 </body>
 
 </html>

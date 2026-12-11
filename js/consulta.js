@@ -148,7 +148,6 @@ function pintarTip(cuadro, tip, otros, palabras) {
 async function consultar(texto, elegido = null) {
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
-  $("btn-nueva-consulta").hidden = false;
   // Cada consulta reemplaza a la anterior; lo buscado queda escrito en la caja.
   conversacion.replaceChildren();
 
@@ -182,7 +181,6 @@ function nuevaConsulta() {
   const area = $("in-consulta");
   $("conversacion").replaceChildren();
   $("consulta").classList.add("vacia");
-  $("btn-nueva-consulta").hidden = true;
   area.value = "";
   ajustarAlto(area);
   cerrarSugerencias();
@@ -287,7 +285,6 @@ function iniciar() {
       else form.requestSubmit();
     }
   });
-  $("btn-nueva-consulta").addEventListener("click", nuevaConsulta);
   area.addEventListener("blur", () => setTimeout(cerrarSugerencias, 100));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
