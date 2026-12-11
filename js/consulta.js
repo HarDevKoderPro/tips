@@ -271,7 +271,14 @@ function pintarLista(cuadro, resultados, palabras, nota = "") {
 function pintarCategorias(cuadro, abierta = null) {
   cuadro.replaceChildren();
   cuadro.className = "respuesta";
-  cuadro.append(crear("p", "respuesta-meta lista-cabeza", `Tips por categoría · ${tips.length} tips`));
+  const cabeza = crear("div", "cabeza-cat");
+  const cerrar = crear("button", "cerrar-cat", "✕");
+  cerrar.type = "button";
+  cerrar.title = "Volver a la consulta";
+  cerrar.setAttribute("aria-label", "Volver a la consulta");
+  cerrar.addEventListener("click", salirDeCategorias);
+  cabeza.append(crear("p", "respuesta-meta lista-cabeza", `Tips por categoría · ${tips.length} tips`), cerrar);
+  cuadro.append(cabeza);
   const grupos = new Map();
   for (const t of tips) {
     const k = t.categoria_nombre || "";
@@ -296,7 +303,27 @@ function pintarCategorias(cuadro, abierta = null) {
   $("conversacion").scrollTop = 0;
 }
 
+// Modo «Categorías»: el botón de arriba pasa a «Volver a la consulta».
+function marcarCategorias(activo) {
+  $("consulta").dataset.vista = activo ? "categorias" : "";
+  $("btn-categorias").textContent = activo ? "Volver a la consulta" : "Categorías";
+}
+
+// Sale de Categorías: vuelve a los resultados de lo escrito en la caja o a la pantalla inicial.
+function salirDeCategorias() {
+  const texto = $("in-consulta").value.trim();
+  if (texto) consultar(texto);
+  else limpiar();
+  $("in-consulta").focus();
+}
+
+function alternarCategorias() {
+  if ($("consulta").dataset.vista === "categorias") salirDeCategorias();
+  else verCategorias();
+}
+
 async function verCategorias() {
+  marcarCategorias(true);
   $("consulta").classList.remove("vacia");
   const conversacion = $("conversacion");
   const cuadro = crear("div");
@@ -394,6 +421,7 @@ function pintarTip(cuadro, tip, { palabras = [], volver = null, aviso = "" } = {
 }
 
 async function consultar(texto) {
+  marcarCategorias(false);
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
   conversacion.replaceChildren();
@@ -494,6 +522,7 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
 
 // Vuelve a la pantalla inicial.
 function limpiar() {
+  marcarCategorias(false);
   $("conversacion").replaceChildren();
   $("consulta").classList.add("vacia");
 }
@@ -528,7 +557,7 @@ function iniciar() {
     const texto = area.value.trim();
     if (texto) consultar(texto);
   });
-  $("btn-categorias").addEventListener("click", verCategorias);
+  $("btn-categorias").addEventListener("click", alternarCategorias);
   cargarTips().catch(() => {});
   area.focus();
 }
