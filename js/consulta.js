@@ -149,8 +149,8 @@ async function consultar(texto, elegido = null) {
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
   $("btn-nueva-consulta").hidden = false;
-  // Cada consulta reemplaza a la anterior.
-  conversacion.replaceChildren(crear("div", "mensaje-yo", elegido ? elegido.nombre : texto));
+  // Cada consulta reemplaza a la anterior; lo buscado queda escrito en la caja.
+  conversacion.replaceChildren();
 
   let cuadro;
   try {
@@ -241,8 +241,6 @@ function elegir(indice) {
   const tip = sugeridos[indice];
   const texto = area.value.trim();
   if (!tip) return;
-  area.value = "";
-  ajustarAlto(area);
   cerrarSugerencias();
   consultar(texto, tip);
 }
@@ -262,6 +260,13 @@ function iniciar() {
   let espera;
   area.addEventListener("input", () => {
     ajustarAlto(area);
+    // Al borrar todo lo escrito, la pantalla vuelve al inicio.
+    if (!area.value.trim()) {
+      clearTimeout(espera);
+      if (!$("consulta").classList.contains("vacia")) nuevaConsulta();
+      else cerrarSugerencias();
+      return;
+    }
     clearTimeout(espera);
     espera = setTimeout(() => sugerir(area.value), 120);
   });
@@ -289,8 +294,6 @@ function iniciar() {
     const texto = area.value.trim();
     if (!texto) return;
     clearTimeout(espera);
-    area.value = "";
-    ajustarAlto(area);
     cerrarSugerencias();
     consultar(texto);
   });
