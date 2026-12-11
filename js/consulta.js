@@ -1,6 +1,8 @@
 // Consulta en lenguaje natural (estilo chat): se escribe la pregunta y, al presionar Enter, se
-// listan los tips que contienen EXACTAMENTE todas sus palabras clave (palabras completas, sin
-// importar tildes ni mayúsculas; se descartan las de relleno como "cómo" o "necesito saber").
+// listan los tips que contienen sus palabras clave como palabras completas (singular o plural y
+// unos pocos sinónimos), en el título, la categoría o el contenido, sin importar tildes ni
+// mayúsculas; se descartan las de relleno como "cómo" o "necesito saber". Primero los que tienen
+// más palabras de la consulta; si no aparece ninguna, se propone crear el tip.
 // Si no hay coincidencia, se propone crear el tip: con Claude (abre claude.ai con la petición
 // escrita y lo guarda con el conector tras aprobarlo) o escribiéndolo aquí mismo. No usa IA.
 
@@ -26,7 +28,7 @@ async function cargarTips() {
   const respuesta = await fetch("api/tips.php");
   const json = await respuesta.json();
   if (!json.success) throw new Error(json.message || "No se pudieron cargar los tips.");
-  tips = json.data.map((t) => ({ ...t, _titulo: normalizar(t.nombre), _cuerpo: normalizar(t.contenido) }));
+  tips = json.data.map((t) => ({ ...t, _titulo: normalizar(t.nombre), _cuerpo: normalizar(t.contenido), _cat: normalizar(t.categoria_nombre) }));
   $("consulta-total").textContent = `${tips.length} tips`;
   return tips;
 }
@@ -41,23 +43,53 @@ const escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Cuenta la palabra completa (no como parte de otra palabra).
 const contar = (texto, palabra) => (texto.match(new RegExp(`(?<![\\p{L}\\p{N}])${escapar(palabra)}(?![\\p{L}\\p{N}])`, "gu")) || []).length;
 
+// Sinónimos que cuentan como la misma palabra (forma en singular).
+const SINONIMOS = { ejercicio: ["enunciado", "reto"], enunciado: ["ejercicio"], comando: ["instruccion"], error: ["fallo"] };
+
+const singular = (p) => (p.length > 4 && /[^aeiou]es$/.test(p) ? p.slice(0, -2) : p.length > 3 && p.endsWith("s") ? p.slice(0, -1) : p);
+
+// Formas exactas aceptadas para una palabra: ella, su singular/plural y sus sinónimos.
+function formas(palabra) {
+  if (/[\d_.\-]/.test(palabra)) return [palabra];
+  const base = singular(palabra);
+  const bases = [base, ...(SINONIMOS[base] || [])];
+  const todas = new Set([palabra]);
+  for (const b of bases) {
+    todas.add(b);
+    todas.add(/[aeiou]$/.test(b) ? `${b}s` : `${b}es`);
+  }
+  return [...todas];
+}
+
 function buscar(consulta) {
-  const palabras = palabrasDe(consulta);
-  if (!palabras.length) return { palabras, resultados: [] };
-  const resultados = [];
+  const claves = palabrasDe(consulta);
+  if (!claves.length) return { palabras: [], claves, coinciden: [], resultados: [] };
+  const grupos = claves.map((c) => ({ clave: c, formas: formas(c) }));
+  const puntuados = [];
   for (const tip of tips) {
     let puntos = 0;
-    let todas = true;
-    for (const p of palabras) {
-      const enTitulo = contar(tip._titulo, p);
-      const enCuerpo = contar(tip._cuerpo, p);
-      if (!enTitulo && !enCuerpo) { todas = false; break; }
-      puntos += 5 * enTitulo + Math.min(enCuerpo, 5);
+    const halladas = [];
+    for (const g of grupos) {
+      let t = 0, c = 0, b = 0;
+      for (const f of g.formas) {
+        t += contar(tip._titulo, f);
+        c += contar(tip._cat, f);
+        b += contar(tip._cuerpo, f);
+      }
+      if (t || c || b) {
+        halladas.push(g.clave);
+        puntos += 6 * t + 8 * c + Math.min(b, 5);
+      }
     }
-    if (todas) resultados.push({ tip, puntos });
+    if (halladas.length) puntuados.push({ tip, puntos, halladas });
   }
-  resultados.sort((a, b) => b.puntos - a.puntos);
-  return { palabras, resultados: resultados.slice(0, MAX_RESULTADOS).map((r) => r.tip) };
+  const palabras = grupos.flatMap((g) => g.formas);
+  if (!puntuados.length) return { palabras, claves, coinciden: [], resultados: [] };
+  // Solo los que contienen el mayor número de palabras de la consulta.
+  const mejor = Math.max(...puntuados.map((r) => r.halladas.length));
+  const elegidos = puntuados.filter((r) => r.halladas.length === mejor).sort((a, b) => b.puntos - a.puntos);
+  const coinciden = [...new Set(elegidos.flatMap((r) => r.halladas))];
+  return { palabras, claves, coinciden, resultados: elegidos.slice(0, MAX_RESULTADOS).map((r) => r.tip) };
 }
 
 /* ------------------------------------------------------------------ dibujo */
@@ -155,11 +187,11 @@ function meta(tip) {
 }
 
 // Lista de tips relacionados con la consulta.
-function pintarLista(cuadro, resultados, palabras) {
+function pintarLista(cuadro, resultados, palabras, nota = "") {
   cuadro.replaceChildren();
   cuadro.className = "respuesta";
   const n = resultados.length;
-  cuadro.append(crear("p", "respuesta-meta lista-cabeza", n === 1 ? "1 tip relacionado con tu consulta" : `${n} tips relacionados con tu consulta`));
+  cuadro.append(crear("p", "respuesta-meta lista-cabeza", (n === 1 ? "1 tip relacionado con tu consulta" : `${n} tips relacionados con tu consulta`) + nota));
   const lista = crear("ul", "lista-tips");
   for (const tip of resultados) {
     const li = crear("li");
@@ -170,7 +202,7 @@ function pintarLista(cuadro, resultados, palabras) {
     resaltar(nombre, palabras);
     resaltar(extracto, palabras);
     b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"), extracto);
-    b.addEventListener("click", () => pintarTip(cuadro, tip, resultados, palabras));
+    b.addEventListener("click", () => pintarTip(cuadro, tip, resultados, palabras, nota));
     li.append(b);
     lista.append(li);
   }
@@ -179,13 +211,13 @@ function pintarLista(cuadro, resultados, palabras) {
 }
 
 // Un tip completo, con regreso a la lista.
-function pintarTip(cuadro, tip, resultados, palabras) {
+function pintarTip(cuadro, tip, resultados, palabras, nota = "") {
   cuadro.replaceChildren();
   cuadro.className = "respuesta";
   if (resultados.length > 1) {
     const volver = crear("button", "volver-lista", `← ${resultados.length} tips relacionados`);
     volver.type = "button";
-    volver.addEventListener("click", () => pintarLista(cuadro, resultados, palabras));
+    volver.addEventListener("click", () => pintarLista(cuadro, resultados, palabras, nota));
     cuadro.append(volver);
   }
   cuadro.append(crear("p", "respuesta-titulo", tip.nombre));
@@ -211,13 +243,15 @@ async function consultar(texto) {
   let cuadro;
   try {
     await cargarTips();
-    const { palabras, resultados } = buscar(texto);
+    const { palabras, claves, coinciden, resultados } = buscar(texto);
     if (!resultados.length) {
       cuadro = crear("div");
       pintarPropuesta(cuadro, texto);
     } else {
       cuadro = crear("div");
-      pintarLista(cuadro, resultados, palabras);
+      const faltan = claves.filter((c) => !coinciden.includes(c));
+      const nota = faltan.length ? ` · coincide: ${coinciden.join(", ")} (sin «${faltan.join("», «")}»)` : "";
+      pintarLista(cuadro, resultados, palabras, nota);
     }
   } catch (error) {
     console.error(error);
