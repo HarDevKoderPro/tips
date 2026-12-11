@@ -107,7 +107,7 @@ body {
 .hljs-variable, .hljs-params { color: #d6deeb; }
 
 /* Caja para escribir */
-.consulta-caja { position: relative; width: 100%; max-width: 720px; background: var(--c-caja); border: 1px solid var(--c-caja-borde); border-radius: 16px; padding: 14px 16px 10px; transition: border-color .15s; }
+.consulta-caja { width: 100%; max-width: 720px; background: var(--c-caja); border: 1px solid var(--c-caja-borde); border-radius: 16px; padding: 14px 16px 10px; transition: border-color .15s; }
 .consulta:not(.vacia) .consulta-caja { max-width: 760px; }
 .consulta-caja:focus-within { border-color: #2c4050; }
 .consulta-caja textarea {
@@ -126,16 +126,17 @@ body {
   .md { font-size: 14.5px; }
 }
 
-/* Lista de tips relacionados mientras se escribe */
-.sugerencias {
-  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 5;
-  list-style: none; max-height: min(320px, 45vh); overflow-y: auto;
-  background: #0c1116; border: 1px solid #2c4050; border-radius: 12px; padding: 6px;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .55); scrollbar-width: thin; scrollbar-color: #1a232d transparent;
+/* Lista de tips relacionados (tras presionar Enter) */
+.lista-cabeza { margin: 0 0 8px; }
+.lista-tips { list-style: none; margin: 0 -10px; }
+.item-tip {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; text-align: left;
+  background: none; border: 0; border-radius: 9px; padding: 9px 10px; cursor: pointer; font: inherit; color: inherit;
 }
-.consulta:not(.vacia) .sugerencias { top: auto; bottom: calc(100% + 6px); }
-.sugerencias[hidden] { display: none; }
-.sugerencias li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-.sugerencias li.activo { background: rgba(127, 219, 202, .1); }
-.sug-nombre { color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sug-cat { color: var(--c-suave); font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+.item-tip:hover, .item-tip:focus-visible { background: rgba(127, 219, 202, .07); outline: none; }
+.item-nombre { color: #fff; font-size: 15px; font-weight: 600; }
+.item-cat { color: var(--c-suave); font-size: 12px; white-space: nowrap; align-self: center; }
+.item-extracto { grid-column: 1 / -1; color: #9aa9b7; font-size: 13px; line-height: 1.5; }
+.item-tip mark { background: rgba(173, 219, 103, .2); color: var(--c-codigo); border-radius: 3px; padding: 0 2px; }
+.volver-lista { background: none; border: 0; color: var(--c-titulo); font: inherit; font-size: 13px; cursor: pointer; padding: 0; margin-bottom: 10px; }
+.volver-lista:hover { text-decoration: underline; }

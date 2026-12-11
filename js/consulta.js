@@ -1,10 +1,21 @@
-// Consulta minimalista (estilo chat): se escribe lo que se busca y se muestra el tip que mejor
-// coincide en un cuadro resaltado, con los demás como "También:". Busca en título y contenido,
-// sin tildes ni mayúsculas, igual que el conector MCP (api/mcp.php). No usa IA.
+// Consulta en lenguaje natural (estilo chat): se escribe la pregunta y, al presionar Enter, se
+// listan los tips relacionados; al elegir uno se muestra completo en el cuadro resaltado.
+// No usa IA: descarta las palabras de relleno ("cómo", "necesito saber"…), reduce cada palabra
+// clave a su raíz ("deshago" → "desha", "cambios" → "cambi") y la busca en título y contenido,
+// sin tildes ni mayúsculas.
 
 const $ = (id) => document.getElementById(id);
 const CLAUDE_NUEVO = "https://claude.ai/new";
-const PALABRAS_VACIAS = new Set(["de", "la", "el", "en", "y", "o", "a", "los", "las", "un", "una", "unos", "unas", "que", "como", "para", "con", "por", "del", "al", "se", "mi", "mis", "es", "lo", "su", "sus", "sobre", "hacer"]);
+const MAX_RESULTADOS = 10;
+
+const PALABRAS_VACIAS = new Set(`
+a al algo alguna alguno algun ante aqui asi ayuda ayudame bien cada como con contra cual cuales cuando cuanto
+de debo decir del desde dime donde el ella ellos en entre era es esa ese eso esta este esto estos explica
+explicame favor forma hace hacer hago hay la las le les lo los manera me mi mis muestra muestrame mucho muy
+necesito no nos o otra otro para pasos pero poder por porque puede puedo pueden quiero que quien se sea ser
+si sin sobre solo su sus tal tambien tengo tiene tip tips toca todo todos tu tus un una uno unos unas usar
+uso va vez y ya
+`.trim().split(/\s+/));
 
 let tips = null;
 
@@ -20,10 +31,18 @@ async function cargarTips() {
   return tips;
 }
 
+// Raíz simple: quita plurales y deja el comienzo de la palabra para cubrir sus variantes.
+function raiz(palabra) {
+  if (palabra.length <= 4 || /[\d_.\-]/.test(palabra)) return palabra;
+  let r = palabra.replace(/(es|s)$/, "");
+  if (r.length > 5) r = r.slice(0, Math.max(5, r.length - 2));
+  return r;
+}
+
 function palabrasDe(consulta) {
-  const todas = normalizar(consulta).split(/[^\p{L}\p{N}_.\-]+/u).filter((p) => p.length >= 2);
+  const todas = normalizar(consulta).split(/[^\p{L}\p{N}_.\-]+/u).map((p) => p.replace(/^[.\-]+|[.\-]+$/g, "")).filter((p) => p.length >= 2);
   const utiles = todas.filter((p) => !PALABRAS_VACIAS.has(p));
-  return utiles.length ? utiles : todas;
+  return [...new Set((utiles.length ? utiles : todas).map(raiz))];
 }
 
 const contar = (texto, palabra) => texto.split(palabra).length - 1;
@@ -31,7 +50,7 @@ const contar = (texto, palabra) => texto.split(palabra).length - 1;
 function buscar(consulta) {
   const palabras = palabrasDe(consulta);
   if (!palabras.length) return { palabras, resultados: [] };
-  const resultados = [];
+  const puntuados = [];
   for (const tip of tips) {
     let puntos = 0;
     let coincide = 0;
@@ -41,10 +60,17 @@ function buscar(consulta) {
       if (enTitulo || enCuerpo) coincide++;
       puntos += 5 * enTitulo + Math.min(enCuerpo, 5);
     }
-    if (coincide) resultados.push({ tip, puntos: puntos + 10 * coincide });
+    if (coincide) puntuados.push({ tip, coincide, puntos });
   }
-  resultados.sort((a, b) => b.puntos - a.puntos);
-  return { palabras, resultados: resultados.map((r) => r.tip) };
+  if (!puntuados.length) return { palabras, resultados: [] };
+  // Primero los que cubren más palabras de la consulta; se descartan los que cubren menos de la mitad que el mejor.
+  const mejor = Math.max(...puntuados.map((r) => r.coincide));
+  const resultados = puntuados
+    .filter((r) => r.coincide >= Math.ceil(mejor / 2))
+    .sort((a, b) => b.coincide - a.coincide || b.puntos - a.puntos)
+    .slice(0, MAX_RESULTADOS)
+    .map((r) => r.tip);
+  return { palabras, resultados };
 }
 
 /* ------------------------------------------------------------------ dibujo */
@@ -61,11 +87,11 @@ function fecha(valor) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-// Expresión que encuentra la palabra con o sin tildes.
-function expresion(palabra) {
+// Expresión que encuentra la raíz (con o sin tildes) y el resto de la palabra.
+function expresion(palabras) {
   const variantes = { a: "[aáàä]", e: "[eéèë]", i: "[iíìï]", o: "[oóòö]", u: "[uúùü]", n: "[nñ]" };
-  const cuerpo = [...palabra].map((c) => variantes[c] || c.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("");
-  return new RegExp(cuerpo, "gi");
+  const partes = palabras.map((p) => [...p].map((c) => variantes[c] || c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "[\\p{L}\\p{N}]*");
+  return new RegExp(partes.join("|"), "giu");
 }
 
 function resaltar(raiz, palabras) {
@@ -75,7 +101,7 @@ function resaltar(raiz, palabras) {
   });
   const nodos = [];
   while (recorrido.nextNode()) nodos.push(recorrido.currentNode);
-  const rx = new RegExp(palabras.map((p) => expresion(p).source).join("|"), "gi");
+  const rx = expresion(palabras);
   for (const nodo of nodos) {
     const texto = nodo.nodeValue;
     rx.lastIndex = 0;
@@ -90,6 +116,21 @@ function resaltar(raiz, palabras) {
     frag.append(texto.slice(ultimo));
     nodo.replaceWith(frag);
   }
+}
+
+// Fragmento del contenido alrededor de la primera coincidencia, sin marcas de Markdown.
+function fragmento(tip, palabras) {
+  const plano = String(tip.contenido).replace(/^\s*#{1,2}\s[^\n]*\n/, "").replace(/```[\s\S]*?```/g, (b) => b.replace(/```\w*/g, " ")).replace(/[#*_>`|]+/g, " ").replace(/\s+/g, " ").trim();
+  const norm = normalizar(plano);
+  let pos = -1;
+  for (const p of palabras) {
+    const i = norm.indexOf(p);
+    if (i >= 0 && (pos < 0 || i < pos)) pos = i;
+  }
+  if (pos < 0) return plano.slice(0, 140) + (plano.length > 140 ? "…" : "");
+  const inicio = Math.max(0, pos - 50);
+  const fin = Math.min(plano.length, pos + 110);
+  return (inicio > 0 ? "…" : "") + plano.slice(inicio, fin).trim() + (fin < plano.length ? "…" : "");
 }
 
 const ICONO_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
@@ -121,60 +162,77 @@ function prepararCodigo(raiz) {
   });
 }
 
-function pintarTip(cuadro, tip, otros, palabras) {
+function meta(tip) {
+  return [`Tip ${tip.id}`, tip.categoria_nombre || "sin categoría", fecha(tip.fecha_modificacion) && `actualizado ${fecha(tip.fecha_modificacion)}`].filter(Boolean).join(" · ");
+}
+
+// Lista de tips relacionados con la consulta.
+function pintarLista(cuadro, resultados, palabras) {
   cuadro.replaceChildren();
+  cuadro.className = "respuesta";
+  const n = resultados.length;
+  cuadro.append(crear("p", "respuesta-meta lista-cabeza", n === 1 ? "1 tip relacionado con tu consulta" : `${n} tips relacionados con tu consulta`));
+  const lista = crear("ul", "lista-tips");
+  for (const tip of resultados) {
+    const li = crear("li");
+    const b = crear("button", "item-tip");
+    b.type = "button";
+    const nombre = crear("span", "item-nombre", tip.nombre);
+    const extracto = crear("span", "item-extracto", fragmento(tip, palabras));
+    resaltar(nombre, palabras);
+    resaltar(extracto, palabras);
+    b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"), extracto);
+    b.addEventListener("click", () => pintarTip(cuadro, tip, resultados, palabras));
+    li.append(b);
+    lista.append(li);
+  }
+  cuadro.append(lista);
+  $("conversacion").scrollTop = 0;
+}
+
+// Un tip completo, con regreso a la lista.
+function pintarTip(cuadro, tip, resultados, palabras) {
+  cuadro.replaceChildren();
+  cuadro.className = "respuesta";
+  if (resultados.length > 1) {
+    const volver = crear("button", "volver-lista", `← ${resultados.length} tips relacionados`);
+    volver.type = "button";
+    volver.addEventListener("click", () => pintarLista(cuadro, resultados, palabras));
+    cuadro.append(volver);
+  }
   cuadro.append(crear("p", "respuesta-titulo", tip.nombre));
-  const meta = [`Tip ${tip.id}`, tip.categoria_nombre || "sin categoría", fecha(tip.fecha_modificacion) && `actualizado ${fecha(tip.fecha_modificacion)}`].filter(Boolean);
-  cuadro.append(crear("p", "respuesta-meta", meta.join(" · ")));
+  cuadro.append(crear("p", "respuesta-meta", meta(tip)));
 
   const md = crear("div", "md");
-  md.innerHTML = window.marked ? window.marked.parse(tip.contenido) : "";
-  if (!window.marked) md.textContent = tip.contenido;
+  if (window.marked) md.innerHTML = window.marked.parse(tip.contenido);
+  else md.textContent = tip.contenido;
   // El título ya se muestra arriba: se quita el primer encabezado si lo repite.
   const primero = md.firstElementChild;
   if (primero && /^H[12]$/.test(primero.tagName) && normalizar(primero.textContent).trim() === tip._titulo.trim()) primero.remove();
   resaltar(md, palabras);
   prepararCodigo(md);
   cuadro.append(md);
-
-  if (otros.length) {
-    const tambien = crear("div", "tambien");
-    tambien.append(crear("span", "", "También:"));
-    for (const otro of otros) {
-      const b = crear("button", "", otro.nombre);
-      b.type = "button";
-      b.addEventListener("click", () => {
-        pintarTip(cuadro, otro, [tip, ...otros.filter((o) => o !== otro)], palabras);
-        cuadro.scrollIntoView({ block: "start", behavior: "smooth" });
-      });
-      tambien.append(b);
-    }
-    cuadro.append(tambien);
-  }
+  $("conversacion").scrollTop = 0;
 }
 
-async function consultar(texto, elegido = null) {
+async function consultar(texto) {
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
-  // Cada consulta reemplaza a la anterior; lo buscado queda escrito en la caja.
   conversacion.replaceChildren();
 
   let cuadro;
   try {
     await cargarTips();
     const { palabras, resultados } = buscar(texto);
-    if (elegido) {
-      cuadro = crear("div", "respuesta");
-      pintarTip(cuadro, elegido, resultados.filter((t) => t !== elegido).slice(0, 5), palabras);
-    } else if (!resultados.length) {
+    if (!resultados.length) {
       cuadro = crear("div", "sin-resultados");
-      cuadro.append("No hay tips sobre ", crear("b", "", texto), ".", document.createElement("br"), "Puedes pedirle a Claude que cree uno: ");
+      cuadro.append("No encontré tips sobre ", crear("b", "", texto), ".", document.createElement("br"), "Puedes pedirle a Claude que cree uno: ");
       const a = crear("a", "", "Abrir Claude ↗");
       Object.assign(a, { href: CLAUDE_NUEVO, target: "_blank", rel: "noopener" });
       cuadro.append(a);
     } else {
-      cuadro = crear("div", "respuesta");
-      pintarTip(cuadro, resultados[0], resultados.slice(1, 6), palabras);
+      cuadro = crear("div");
+      pintarLista(cuadro, resultados, palabras);
     }
   } catch (error) {
     console.error(error);
@@ -184,71 +242,10 @@ async function consultar(texto, elegido = null) {
   conversacion.scrollTop = 0;
 }
 
-// Vuelve a la pantalla inicial, como un chat nuevo.
-function nuevaConsulta() {
-  const area = $("in-consulta");
+// Vuelve a la pantalla inicial.
+function limpiar() {
   $("conversacion").replaceChildren();
   $("consulta").classList.add("vacia");
-  area.value = "";
-  ajustarAlto(area);
-  cerrarSugerencias();
-  area.focus();
-}
-
-/* ------------------------------------------------------------ sugerencias */
-
-let sugeridos = [];
-let activo = -1;
-
-function cerrarSugerencias() {
-  const lista = $("sugerencias");
-  lista.hidden = true;
-  lista.replaceChildren();
-  sugeridos = [];
-  activo = -1;
-  $("in-consulta").setAttribute("aria-expanded", "false");
-  $("in-consulta").removeAttribute("aria-activedescendant");
-}
-
-function marcarActivo(indice) {
-  const items = $("sugerencias").children;
-  if (!items.length) return;
-  activo = (indice + items.length) % items.length;
-  [...items].forEach((li, i) => li.classList.toggle("activo", i === activo));
-  items[activo].scrollIntoView({ block: "nearest" });
-  $("in-consulta").setAttribute("aria-activedescendant", items[activo].id);
-}
-
-async function sugerir(texto) {
-  if (!texto.trim()) return cerrarSugerencias();
-  try { await cargarTips(); } catch { return; }
-  if ($("in-consulta").value !== texto) return; // el usuario siguió escribiendo
-  const { resultados } = buscar(texto);
-  const lista = $("sugerencias");
-  lista.replaceChildren();
-  sugeridos = resultados.slice(0, 8);
-  activo = -1;
-  if (!sugeridos.length) return cerrarSugerencias();
-  sugeridos.forEach((tip, i) => {
-    const li = crear("li");
-    li.id = `sug-${i}`;
-    li.setAttribute("role", "option");
-    li.append(crear("span", "sug-nombre", tip.nombre), crear("span", "sug-cat", tip.categoria_nombre || "sin categoría"));
-    li.addEventListener("mousedown", (e) => { e.preventDefault(); elegir(i); });
-    li.addEventListener("mousemove", () => { if (activo !== i) marcarActivo(i); });
-    lista.append(li);
-  });
-  lista.hidden = false;
-  $("in-consulta").setAttribute("aria-expanded", "true");
-}
-
-function elegir(indice) {
-  const area = $("in-consulta");
-  const tip = sugeridos[indice];
-  const texto = area.value.trim();
-  if (!tip) return;
-  cerrarSugerencias();
-  consultar(texto, tip);
 }
 
 /* ------------------------------------------------------------------ caja */
@@ -263,44 +260,23 @@ function iniciar() {
   const area = $("in-consulta");
   if (!form || form.dataset.listo) return;
   form.dataset.listo = "1";
-  let espera;
   area.addEventListener("input", () => {
     ajustarAlto(area);
     // Al borrar todo lo escrito, la pantalla vuelve al inicio.
-    if (!area.value.trim()) {
-      clearTimeout(espera);
-      if (!$("consulta").classList.contains("vacia")) nuevaConsulta();
-      else cerrarSugerencias();
-      return;
-    }
-    clearTimeout(espera);
-    espera = setTimeout(() => sugerir(area.value), 120);
+    if (!area.value.trim()) limpiar();
   });
   area.addEventListener("keydown", (e) => {
-    const abierta = !$("sugerencias").hidden;
-    if (abierta && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      marcarActivo(activo + (e.key === "ArrowDown" ? 1 : -1) + (activo < 0 && e.key === "ArrowUp" ? 1 : 0));
-    } else if (abierta && e.key === "Escape") {
-      e.preventDefault();
-      cerrarSugerencias();
-    } else if (e.key === "Escape" && !area.value && !$("consulta").classList.contains("vacia")) {
-      e.preventDefault();
-      nuevaConsulta();
-    } else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
-      e.preventDefault();
-      if (abierta && activo >= 0) elegir(activo);
-      else form.requestSubmit();
+      form.requestSubmit();
+    } else if (e.key === "Escape" && !area.value) {
+      limpiar();
     }
   });
-  area.addEventListener("blur", () => setTimeout(cerrarSugerencias, 100));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const texto = area.value.trim();
-    if (!texto) return;
-    clearTimeout(espera);
-    cerrarSugerencias();
-    consultar(texto);
+    if (texto) consultar(texto);
   });
   cargarTips().catch(() => {});
   area.focus();

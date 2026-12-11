@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261211-07";
+import { iniciarMatrix } from "./efectos.js?v=20261211-08";
 
-const VERSION = "20261211-07";
+const VERSION = "20261211-08";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
