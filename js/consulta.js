@@ -92,22 +92,30 @@ function resaltar(raiz, palabras) {
   }
 }
 
+const ICONO_COPIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICONO_LISTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+
 function prepararCodigo(raiz) {
   raiz.querySelectorAll("pre").forEach((pre) => {
     const code = pre.querySelector("code");
     if (code && window.hljs) window.hljs.highlightElement(code);
     const bloque = crear("div", "bloque-codigo");
     pre.replaceWith(bloque);
-    const boton = crear("button", "btn-copiar", "Copiar");
+    const boton = crear("button", "btn-copiar");
     boton.type = "button";
+    boton.title = "Copiar";
+    boton.setAttribute("aria-label", "Copiar código");
+    boton.innerHTML = ICONO_COPIAR;
     boton.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText((code || pre).innerText);
-        boton.textContent = "Copiado";
+        boton.innerHTML = ICONO_LISTO;
+        boton.classList.add("copiado");
+        boton.title = "Copiado";
       } catch {
-        boton.textContent = "No se pudo";
+        boton.title = "No se pudo copiar";
       }
-      setTimeout(() => { boton.textContent = "Copiar"; }, 1500);
+      setTimeout(() => { boton.innerHTML = ICONO_COPIAR; boton.classList.remove("copiado"); boton.title = "Copiar"; }, 1500);
     });
     bloque.append(pre, boton);
   });
