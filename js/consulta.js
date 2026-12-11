@@ -5,6 +5,8 @@
 // más palabras de la consulta; si no aparece ninguna, se propone crear el tip.
 // Si no hay coincidencia, se propone crear el tip: con Claude (abre claude.ai con la petición
 // escrita y lo guarda con el conector tras aprobarlo) o escribiéndolo aquí mismo. No usa IA.
+// «Categorías» lista todos los tips agrupados; en cada tip se asigna la categoría, se edita o se
+// elimina (con confirmación en la misma página).
 
 const $ = (id) => document.getElementById(id);
 const CLAUDE_NUEVO = "https://claude.ai/new";
@@ -170,40 +172,214 @@ function meta(tip) {
   return [`Tip ${tip.id}`, tip.categoria_nombre || "sin categoría", fecha(tip.fecha_modificacion) && `actualizado ${fecha(tip.fecha_modificacion)}`].filter(Boolean).join(" · ");
 }
 
+const porId = (id) => (tips || []).find((t) => t.id === id);
+
+async function api(url, metodo = "GET", cuerpo) {
+  const opciones = { method: metodo };
+  if (cuerpo !== undefined) {
+    opciones.headers = { "Content-Type": "application/json" };
+    opciones.body = JSON.stringify(cuerpo);
+  }
+  const respuesta = await fetch(url, opciones);
+  let json;
+  try { json = await respuesta.json(); } catch { throw new Error("Respuesta inválida del servidor."); }
+  if (!json.success) throw new Error(json.message || "No se pudo completar la operación.");
+  return json.data;
+}
+
+async function recargarTips() {
+  tips = null;
+  await cargarTips();
+}
+
+let categorias = null;
+async function cargarCategorias(forzar = false) {
+  if (!categorias || forzar) categorias = await api("api/categorias.php");
+  return categorias;
+}
+
+// Selector de categoría con la opción de crear una nueva.
+function selectorCategoria(actual) {
+  const caja = crear("span", "selector-cat");
+  const select = crear("select");
+  select.setAttribute("aria-label", "Categoría");
+  const nueva = crear("input", "cat-nueva");
+  Object.assign(nueva, { placeholder: "Nombre de la categoría nueva", maxLength: 100, hidden: true });
+  select.append(new Option("Cargando categorías…", ""));
+  cargarCategorias()
+    .then((lista) => {
+      select.replaceChildren(new Option("Elige una categoría", ""));
+      for (const c of lista) select.append(new Option(c.nombre, c.id));
+      select.append(new Option("+ Nueva categoría…", "__nueva"));
+      if (actual) select.value = String(actual);
+    })
+    .catch(() => select.replaceChildren(new Option("No se pudieron cargar", "")));
+  select.addEventListener("change", () => {
+    nueva.hidden = select.value !== "__nueva";
+    if (!nueva.hidden) nueva.focus();
+  });
+  caja.append(select, nueva);
+  return {
+    elemento: caja,
+    select,
+    nueva,
+    async valor() {
+      if (select.value === "__nueva") {
+        const nombre = nueva.value.trim();
+        if (!nombre) throw new Error("Escribe el nombre de la categoría nueva.");
+        const c = await api("api/categorias.php", "POST", { nombre });
+        await cargarCategorias(true);
+        return Number(c.id);
+      }
+      if (!select.value) throw new Error("Elige una categoría.");
+      return Number(select.value);
+    },
+  };
+}
+
+function botonTip(tip, palabras, alElegir) {
+  const li = crear("li");
+  const b = crear("button", "item-tip");
+  b.type = "button";
+  const nombre = crear("span", "item-nombre", tip.nombre);
+  resaltar(nombre, palabras);
+  b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"));
+  b.addEventListener("click", alElegir);
+  li.append(b);
+  return li;
+}
+
 // Lista de tips relacionados con la consulta.
 function pintarLista(cuadro, resultados, palabras, nota = "") {
   cuadro.replaceChildren();
   cuadro.className = "respuesta";
-  const n = resultados.length;
+  const vigentes = resultados.map((t) => porId(t.id)).filter(Boolean);
+  const n = vigentes.length;
+  if (!n) {
+    cuadro.append(crear("p", "respuesta-meta", "Ya no quedan tips en esta lista."));
+    return;
+  }
   cuadro.append(crear("p", "respuesta-meta lista-cabeza", (n === 1 ? "1 tip relacionado con tu consulta" : `${n} tips relacionados con tu consulta`) + nota));
   const lista = crear("ul", "lista-tips");
-  for (const tip of resultados) {
-    const li = crear("li");
-    const b = crear("button", "item-tip");
-    b.type = "button";
-    const nombre = crear("span", "item-nombre", tip.nombre);
-    resaltar(nombre, palabras);
-    b.append(nombre, crear("span", "item-cat", tip.categoria_nombre || "sin categoría"));
-    b.addEventListener("click", () => pintarTip(cuadro, tip, resultados, palabras, nota));
-    li.append(b);
-    lista.append(li);
-  }
+  const volver = n > 1 ? { etiqueta: `← ${n} tips relacionados`, ir: () => pintarLista(cuadro, vigentes, palabras, nota) } : null;
+  for (const tip of vigentes) lista.append(botonTip(tip, palabras, () => pintarTip(cuadro, tip, { palabras, volver })));
   cuadro.append(lista);
   $("conversacion").scrollTop = 0;
 }
 
-// Un tip completo, con regreso a la lista.
-function pintarTip(cuadro, tip, resultados, palabras, nota = "") {
+// Todos los tips agrupados por categoría («Sin categoría» primero, para asignarlas).
+function pintarCategorias(cuadro, abierta = null) {
   cuadro.replaceChildren();
   cuadro.className = "respuesta";
-  if (resultados.length > 1) {
-    const volver = crear("button", "volver-lista", `← ${resultados.length} tips relacionados`);
-    volver.type = "button";
-    volver.addEventListener("click", () => pintarLista(cuadro, resultados, palabras, nota));
-    cuadro.append(volver);
+  cuadro.append(crear("p", "respuesta-meta lista-cabeza", `Tips por categoría · ${tips.length} tips`));
+  const grupos = new Map();
+  for (const t of tips) {
+    const k = t.categoria_nombre || "";
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(t);
+  }
+  const nombres = [...grupos.keys()].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b, "es")));
+  for (const nombre of nombres) {
+    const grupo = crear("details", "grupo-cat");
+    if (nombre === abierta) grupo.open = true;
+    const resumen = crear("summary");
+    if (!nombre) resumen.classList.add("sin-cat");
+    resumen.append(crear("span", "cat-nombre", nombre || "Sin categoría"), crear("span", "cat-n", String(grupos.get(nombre).length)));
+    const lista = crear("ul", "lista-tips");
+    for (const t of grupos.get(nombre).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))) {
+      const volver = { etiqueta: "← Categorías", ir: () => pintarCategorias(cuadro, porId(t.id)?.categoria_nombre ?? nombre) };
+      lista.append(botonTip(t, [], () => pintarTip(cuadro, t, { volver })));
+    }
+    grupo.append(resumen, lista);
+    cuadro.append(grupo);
+  }
+  $("conversacion").scrollTop = 0;
+}
+
+async function verCategorias() {
+  $("consulta").classList.remove("vacia");
+  const conversacion = $("conversacion");
+  const cuadro = crear("div");
+  conversacion.replaceChildren(cuadro);
+  try {
+    await cargarTips();
+    pintarCategorias(cuadro);
+  } catch (error) {
+    console.error(error);
+    cuadro.className = "sin-resultados";
+    cuadro.textContent = "No se pudieron cargar los tips. Recarga la página.";
+  }
+}
+
+// Un tip completo, con su categoría, Editar, Eliminar y el regreso a la lista.
+function pintarTip(cuadro, tip, { palabras = [], volver = null, aviso = "" } = {}) {
+  const ctx = { palabras, volver };
+  cuadro.replaceChildren();
+  cuadro.className = "respuesta";
+  if (aviso) cuadro.append(crear("p", "guardado", aviso));
+  if (volver) {
+    const b = crear("button", "volver-lista", volver.etiqueta);
+    b.type = "button";
+    b.addEventListener("click", volver.ir);
+    cuadro.append(b);
   }
   cuadro.append(crear("p", "respuesta-titulo", tip.nombre));
   cuadro.append(crear("p", "respuesta-meta", meta(tip)));
+
+  const acciones = crear("div", "tip-acciones");
+  const estado = crear("span", "form-error tip-estado");
+  const sel = selectorCategoria(tip.categoria_id);
+  const asignar = async () => {
+    estado.textContent = "";
+    try {
+      const id = await sel.valor();
+      if (id === tip.categoria_id) return;
+      await api(`api/tips.php?id=${tip.id}`, "PUT", { categoria_id: id });
+      await recargarTips();
+      pintarTip(cuadro, porId(tip.id), { ...ctx, aviso: "✓ Categoría asignada" });
+    } catch (e) {
+      estado.textContent = e.message;
+    }
+  };
+  sel.select.addEventListener("change", () => { if (sel.select.value && sel.select.value !== "__nueva") asignar(); });
+  sel.nueva.placeholder = "Categoría nueva y Enter";
+  sel.nueva.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); asignar(); } });
+
+  const editar = crear("button", "btn-mini", "Editar");
+  editar.type = "button";
+  editar.addEventListener("click", () => pintarEditor(cuadro, {
+    tip,
+    alCancelar: () => pintarTip(cuadro, porId(tip.id) || tip, ctx),
+    alGuardar: (t) => pintarTip(cuadro, t, { ...ctx, aviso: "✓ Cambios guardados" }),
+  }));
+  const eliminar = crear("button", "btn-mini peligro", "Eliminar");
+  eliminar.type = "button";
+  eliminar.addEventListener("click", () => {
+    const confirmar = crear("div", "confirmar");
+    const si = crear("button", "btn-mini peligro-lleno", "Sí, eliminar");
+    const no = crear("button", "btn-mini", "Cancelar");
+    si.type = no.type = "button";
+    confirmar.append(crear("span", "", `¿Eliminar «${tip.nombre}»? No se puede deshacer.`), si, no);
+    no.addEventListener("click", () => confirmar.replaceWith(acciones));
+    si.addEventListener("click", async () => {
+      si.disabled = true;
+      try {
+        await api(`api/tips.php?id=${tip.id}`, "DELETE");
+        await recargarTips();
+        const aviso = crear("p", "guardado", `✓ Tip «${tip.nombre}» eliminado`);
+        if (volver) volver.ir();
+        else cuadro.replaceChildren();
+        cuadro.prepend(aviso);
+      } catch (e) {
+        si.disabled = false;
+        confirmar.append(crear("span", "form-error", e.message));
+      }
+    });
+    acciones.replaceWith(confirmar);
+  });
+  const etiqueta = crear("span", "tip-etiqueta", "Categoría");
+  acciones.append(etiqueta, sel.elemento, editar, eliminar, estado);
+  cuadro.append(acciones);
 
   const md = crear("div", "md");
   if (window.marked) md.innerHTML = window.marked.parse(tip.contenido);
@@ -226,11 +402,10 @@ async function consultar(texto) {
   try {
     await cargarTips();
     const { palabras, claves, coinciden, resultados } = buscar(texto);
+    cuadro = crear("div");
     if (!resultados.length) {
-      cuadro = crear("div");
       pintarPropuesta(cuadro, texto);
     } else {
-      cuadro = crear("div");
       const faltan = claves.filter((c) => !coinciden.includes(c));
       const nota = faltan.length ? ` · coincide: ${coinciden.join(", ")} (sin «${faltan.join("», «")}»)` : "";
       pintarLista(cuadro, resultados, palabras, nota);
@@ -263,63 +438,53 @@ function pintarPropuesta(cuadro, texto) {
   Object.assign(claude, { href: `${CLAUDE_NUEVO}?q=${encodeURIComponent(peticion)}`, target: "_blank", rel: "noopener" });
   const yo = crear("button", "btn-propuesta", "Escribirlo yo");
   yo.type = "button";
-  yo.addEventListener("click", () => pintarFormulario(cuadro, texto));
+  yo.addEventListener("click", () => pintarEditor(cuadro, {
+    texto,
+    alCancelar: () => pintarPropuesta(cuadro, texto),
+    alGuardar: (t) => pintarTip(cuadro, t, { aviso: "✓ Tip guardado" }),
+  }));
   acciones.append(claude, yo);
   cuadro.append(acciones);
 }
 
-async function pintarFormulario(cuadro, texto) {
+// Formulario para crear (sin tip) o editar (con tip).
+function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar }) {
   cuadro.replaceChildren();
   cuadro.className = "propuesta";
   const form = crear("form", "form-tip");
   form.noValidate = true;
   const nombre = crear("input");
-  Object.assign(nombre, { value: tituloPropuesto(texto), maxLength: 255, placeholder: "Título del tip" });
-  const categoria = crear("select");
-  categoria.append(new Option("Cargando categorías…", ""));
+  Object.assign(nombre, { value: tip ? tip.nombre : tituloPropuesto(texto), maxLength: 255, placeholder: "Título del tip" });
+  const sel = selectorCategoria(tip?.categoria_id);
   const contenido = crear("textarea");
-  Object.assign(contenido, { rows: 9, placeholder: "Contenido en Markdown (usa ``` para los bloques de código)" });
+  Object.assign(contenido, { rows: tip ? 16 : 9, value: tip ? tip.contenido : "", placeholder: "Contenido en Markdown (usa ``` para los bloques de código)" });
   const error = crear("p", "form-error");
-  const guardar = crear("button", "btn-propuesta principal", "Guardar tip");
+  const guardar = crear("button", "btn-propuesta principal", tip ? "Guardar cambios" : "Guardar tip");
   guardar.type = "submit";
   const cancelar = crear("button", "btn-propuesta", "Cancelar");
   cancelar.type = "button";
-  cancelar.addEventListener("click", () => pintarPropuesta(cuadro, texto));
+  cancelar.addEventListener("click", alCancelar);
   const campo = (etiqueta, control) => { const l = crear("label", "campo"); l.append(crear("span", "", etiqueta), control); return l; };
   const botones = crear("div", "propuesta-acciones");
   botones.append(guardar, cancelar);
-  form.append(crear("p", "propuesta-sub", "Nuevo tip"), campo("Título", nombre), campo("Categoría", categoria), campo("Contenido", contenido), error, botones);
+  form.append(crear("p", "propuesta-sub", tip ? `Editar tip ${tip.id}` : "Nuevo tip"), campo("Título", nombre), campo("Categoría", sel.elemento), campo("Contenido", contenido), error, botones);
   cuadro.append(form);
-  contenido.focus();
-
-  try {
-    const r = await (await fetch("api/categorias.php")).json();
-    categoria.replaceChildren(new Option("Elige una categoría", ""));
-    for (const c of r.data || []) categoria.append(new Option(c.nombre, c.id));
-  } catch {
-    categoria.replaceChildren(new Option("No se pudieron cargar", ""));
-  }
+  (tip ? nombre : contenido).focus();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     error.textContent = "";
-    if (!nombre.value.trim() || !contenido.value.trim() || !categoria.value) {
-      error.textContent = "Escribe el título, el contenido y elige una categoría.";
+    if (!nombre.value.trim() || !contenido.value.trim()) {
+      error.textContent = "Escribe el título y el contenido.";
       return;
     }
     guardar.disabled = true;
     try {
-      const r = await (await fetch("api/tips.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombre.value.trim(), contenido: contenido.value.trim(), categoria_id: Number(categoria.value) }),
-      })).json();
-      if (!r.success) throw new Error(r.message || "No se pudo guardar.");
-      tips = null;
-      await cargarTips();
-      const nuevo = tips.find((t) => t.id === r.data.id) || { ...r.data, _titulo: normalizar(r.data.nombre) };
-      pintarTip(cuadro, nuevo, [], []);
-      cuadro.prepend(crear("p", "guardado", "✓ Tip guardado"));
+      const categoriaId = await sel.valor();
+      const datos = { nombre: nombre.value.trim(), contenido: contenido.value.trim(), categoria_id: categoriaId };
+      const r = tip ? await api(`api/tips.php?id=${tip.id}`, "PUT", datos) : await api("api/tips.php", "POST", datos);
+      await recargarTips();
+      alGuardar(porId(Number(r.id)) || { ...r, _titulo: normalizar(r.nombre) });
     } catch (err) {
       error.textContent = err.message;
       guardar.disabled = false;
@@ -363,6 +528,7 @@ function iniciar() {
     const texto = area.value.trim();
     if (texto) consultar(texto);
   });
+  $("btn-categorias").addEventListener("click", verCategorias);
   cargarTips().catch(() => {});
   area.focus();
 }

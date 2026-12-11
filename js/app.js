@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261211-11";
+import { iniciarMatrix } from "./efectos.js?v=20261211-12";
 
-const VERSION = "20261211-11";
+const VERSION = "20261211-12";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
@@ -308,6 +308,7 @@ function alternarClave(idCampo, idBoton) {
 const sinAcentos = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const comandos = [
   { nombre: "Buscar en los tips", clave: "buscar consultar", accion: () => $("in-consulta").focus() },
+  { nombre: "Ver tips por categoría", clave: "categorias listar", accion: () => $("btn-categorias").click() },
   { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = LANDING; } },
   { nombre: "Cerrar sesión", clave: "salir logout cerrar sesion", accion: cerrarSesion },
 ];

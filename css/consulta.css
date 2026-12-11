@@ -163,3 +163,40 @@ body {
 .form-tip input:focus, .form-tip select:focus, .form-tip textarea:focus { outline: none; border-color: var(--c-acento); }
 .form-error { color: #ff7b72; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
 .guardado { color: #2ecc71; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+
+/* Barra superior derecha */
+.consulta-derecha { display: flex; align-items: center; gap: 18px; }
+
+/* Tips por categoría */
+.grupo-cat { border-top: 1px solid #161616; }
+.grupo-cat:first-of-type { border-top: 0; }
+.grupo-cat summary {
+  list-style: none; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  padding: 10px 2px; color: #82aaff; font-weight: 600; font-size: 15px;
+}
+.grupo-cat summary::-webkit-details-marker { display: none; }
+.grupo-cat summary::before { content: "▸"; color: var(--c-suave); margin-right: 8px; transition: transform .15s; }
+.grupo-cat[open] summary::before { transform: rotate(90deg); }
+.grupo-cat summary .cat-nombre { flex: 1; }
+.grupo-cat summary.sin-cat { color: #f78c6c; }
+.cat-n { color: var(--c-suave); font-size: 12px; font-weight: 400; border: 1px solid #262626; border-radius: 10px; padding: 0 8px; }
+.grupo-cat .lista-tips { margin: 0 -10px 8px 8px; }
+
+/* Acciones del tip: categoría, Editar, Eliminar */
+.tip-acciones, .confirmar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; padding-bottom: 12px; border-bottom: 1px solid #161616; }
+.tip-etiqueta { color: var(--c-suave); font-size: 12px; }
+.selector-cat { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.selector-cat select, .selector-cat input {
+  background: #0a0a0a; color: var(--c-texto); border: 1px solid #262626; border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 13px;
+}
+.selector-cat select:focus, .selector-cat input:focus { outline: none; border-color: var(--c-acento); }
+.form-tip .selector-cat { display: flex; }
+.form-tip .selector-cat select, .form-tip .selector-cat input { flex: 1; padding: 9px 11px; font-size: 14px; }
+.btn-mini { background: transparent; border: 1px solid #262626; color: var(--c-texto); border-radius: 7px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.btn-mini:hover { border-color: #444; }
+.btn-mini.peligro { color: #ff7b72; }
+.btn-mini.peligro:hover { border-color: #ff7b72; }
+.btn-mini.peligro-lleno { background: #da3633; border-color: #da3633; color: #fff; }
+.btn-mini:disabled { opacity: .5; cursor: wait; }
+.confirmar span { color: var(--c-texto); font-size: 13px; }
+.tip-estado { margin: 0; min-height: 0; }
