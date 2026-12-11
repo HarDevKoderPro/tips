@@ -1,8 +1,8 @@
 // Consulta en lenguaje natural (estilo chat): se escribe la pregunta y, al presionar Enter, se
-// listan los tips relacionados; al elegir uno se muestra completo en el cuadro resaltado.
-// No usa IA: descarta las palabras de relleno ("cómo", "necesito saber"…), reduce cada palabra
-// clave a su raíz ("deshago" → "desha", "cambios" → "cambi") y la busca en título y contenido,
-// sin tildes ni mayúsculas.
+// listan los tips que contienen EXACTAMENTE todas sus palabras clave (palabras completas, sin
+// importar tildes ni mayúsculas; se descartan las de relleno como "cómo" o "necesito saber").
+// Si no hay coincidencia, se propone crear el tip: con Claude (abre claude.ai con la petición
+// escrita y lo guarda con el conector tras aprobarlo) o escribiéndolo aquí mismo. No usa IA.
 
 const $ = (id) => document.getElementById(id);
 const CLAUDE_NUEVO = "https://claude.ai/new";
@@ -31,46 +31,33 @@ async function cargarTips() {
   return tips;
 }
 
-// Raíz simple: quita plurales y deja el comienzo de la palabra para cubrir sus variantes.
-function raiz(palabra) {
-  if (palabra.length <= 4 || /[\d_.\-]/.test(palabra)) return palabra;
-  let r = palabra.replace(/(es|s)$/, "");
-  if (r.length > 5) r = r.slice(0, Math.max(5, r.length - 2));
-  return r;
-}
-
 function palabrasDe(consulta) {
   const todas = normalizar(consulta).split(/[^\p{L}\p{N}_.\-]+/u).map((p) => p.replace(/^[.\-]+|[.\-]+$/g, "")).filter((p) => p.length >= 2);
   const utiles = todas.filter((p) => !PALABRAS_VACIAS.has(p));
-  return [...new Set((utiles.length ? utiles : todas).map(raiz))];
+  return [...new Set(utiles.length ? utiles : todas)];
 }
 
-const contar = (texto, palabra) => texto.split(palabra).length - 1;
+const escapar = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Cuenta la palabra completa (no como parte de otra palabra).
+const contar = (texto, palabra) => (texto.match(new RegExp(`(?<![\\p{L}\\p{N}])${escapar(palabra)}(?![\\p{L}\\p{N}])`, "gu")) || []).length;
 
 function buscar(consulta) {
   const palabras = palabrasDe(consulta);
   if (!palabras.length) return { palabras, resultados: [] };
-  const puntuados = [];
+  const resultados = [];
   for (const tip of tips) {
     let puntos = 0;
-    let coincide = 0;
+    let todas = true;
     for (const p of palabras) {
       const enTitulo = contar(tip._titulo, p);
       const enCuerpo = contar(tip._cuerpo, p);
-      if (enTitulo || enCuerpo) coincide++;
+      if (!enTitulo && !enCuerpo) { todas = false; break; }
       puntos += 5 * enTitulo + Math.min(enCuerpo, 5);
     }
-    if (coincide) puntuados.push({ tip, coincide, puntos });
+    if (todas) resultados.push({ tip, puntos });
   }
-  if (!puntuados.length) return { palabras, resultados: [] };
-  // Primero los que cubren más palabras de la consulta; se descartan los que cubren menos de la mitad que el mejor.
-  const mejor = Math.max(...puntuados.map((r) => r.coincide));
-  const resultados = puntuados
-    .filter((r) => r.coincide >= Math.ceil(mejor / 2))
-    .sort((a, b) => b.coincide - a.coincide || b.puntos - a.puntos)
-    .slice(0, MAX_RESULTADOS)
-    .map((r) => r.tip);
-  return { palabras, resultados };
+  resultados.sort((a, b) => b.puntos - a.puntos);
+  return { palabras, resultados: resultados.slice(0, MAX_RESULTADOS).map((r) => r.tip) };
 }
 
 /* ------------------------------------------------------------------ dibujo */
@@ -87,11 +74,11 @@ function fecha(valor) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es-CO", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-// Expresión que encuentra la raíz (con o sin tildes) y el resto de la palabra.
+// Expresión que encuentra las palabras completas, con o sin tildes.
 function expresion(palabras) {
   const variantes = { a: "[aáàä]", e: "[eéèë]", i: "[iíìï]", o: "[oóòö]", u: "[uúùü]", n: "[nñ]" };
-  const partes = palabras.map((p) => [...p].map((c) => variantes[c] || c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "[\\p{L}\\p{N}]*");
-  return new RegExp(partes.join("|"), "giu");
+  const partes = palabras.map((p) => [...p].map((c) => variantes[c] || c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(""));
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${partes.join("|")})(?![\\p{L}\\p{N}])`, "giu");
 }
 
 function resaltar(raiz, palabras) {
@@ -124,7 +111,8 @@ function fragmento(tip, palabras) {
   const norm = normalizar(plano);
   let pos = -1;
   for (const p of palabras) {
-    const i = norm.indexOf(p);
+    const m = new RegExp(`(?<![\\p{L}\\p{N}])${escapar(p)}(?![\\p{L}\\p{N}])`, "u").exec(norm);
+    const i = m ? m.index : -1;
     if (i >= 0 && (pos < 0 || i < pos)) pos = i;
   }
   if (pos < 0) return plano.slice(0, 140) + (plano.length > 140 ? "…" : "");
@@ -225,11 +213,8 @@ async function consultar(texto) {
     await cargarTips();
     const { palabras, resultados } = buscar(texto);
     if (!resultados.length) {
-      cuadro = crear("div", "sin-resultados");
-      cuadro.append("No encontré tips sobre ", crear("b", "", texto), ".", document.createElement("br"), "Puedes pedirle a Claude que cree uno: ");
-      const a = crear("a", "", "Abrir Claude ↗");
-      Object.assign(a, { href: CLAUDE_NUEVO, target: "_blank", rel: "noopener" });
-      cuadro.append(a);
+      cuadro = crear("div");
+      pintarPropuesta(cuadro, texto);
     } else {
       cuadro = crear("div");
       pintarLista(cuadro, resultados, palabras);
@@ -240,6 +225,90 @@ async function consultar(texto) {
   }
   conversacion.append(cuadro);
   conversacion.scrollTop = 0;
+}
+
+/* ------------------------------------------------------- proponer un tip */
+
+function tituloPropuesto(texto) {
+  const t = texto.replace(/^[¿¡\s]+|[?!.\s]+$/g, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function pintarPropuesta(cuadro, texto) {
+  cuadro.replaceChildren();
+  cuadro.className = "propuesta";
+  const cab = crear("p", "propuesta-texto");
+  cab.append("No hay ningún tip que coincida exactamente con ", crear("b", "", texto), ".");
+  cuadro.append(cab, crear("p", "propuesta-sub", "¿Quieres guardarlo como tip nuevo?"));
+
+  const acciones = crear("div", "propuesta-acciones");
+  const claude = crear("a", "btn-propuesta principal", "Proponer con Claude ↗");
+  const peticion = `Redacta un tip para mis tips de Smarteksoft sobre: "${texto}". Muéstrame la propuesta y, si la apruebo, guárdala con el conector Smarteksoft MCP (guardar_tip).`;
+  Object.assign(claude, { href: `${CLAUDE_NUEVO}?q=${encodeURIComponent(peticion)}`, target: "_blank", rel: "noopener" });
+  const yo = crear("button", "btn-propuesta", "Escribirlo yo");
+  yo.type = "button";
+  yo.addEventListener("click", () => pintarFormulario(cuadro, texto));
+  acciones.append(claude, yo);
+  cuadro.append(acciones);
+}
+
+async function pintarFormulario(cuadro, texto) {
+  cuadro.replaceChildren();
+  cuadro.className = "propuesta";
+  const form = crear("form", "form-tip");
+  form.noValidate = true;
+  const nombre = crear("input");
+  Object.assign(nombre, { value: tituloPropuesto(texto), maxLength: 255, placeholder: "Título del tip" });
+  const categoria = crear("select");
+  categoria.append(new Option("Cargando categorías…", ""));
+  const contenido = crear("textarea");
+  Object.assign(contenido, { rows: 9, placeholder: "Contenido en Markdown (usa ``` para los bloques de código)" });
+  const error = crear("p", "form-error");
+  const guardar = crear("button", "btn-propuesta principal", "Guardar tip");
+  guardar.type = "submit";
+  const cancelar = crear("button", "btn-propuesta", "Cancelar");
+  cancelar.type = "button";
+  cancelar.addEventListener("click", () => pintarPropuesta(cuadro, texto));
+  const campo = (etiqueta, control) => { const l = crear("label", "campo"); l.append(crear("span", "", etiqueta), control); return l; };
+  const botones = crear("div", "propuesta-acciones");
+  botones.append(guardar, cancelar);
+  form.append(crear("p", "propuesta-sub", "Nuevo tip"), campo("Título", nombre), campo("Categoría", categoria), campo("Contenido", contenido), error, botones);
+  cuadro.append(form);
+  contenido.focus();
+
+  try {
+    const r = await (await fetch("api/categorias.php")).json();
+    categoria.replaceChildren(new Option("Elige una categoría", ""));
+    for (const c of r.data || []) categoria.append(new Option(c.nombre, c.id));
+  } catch {
+    categoria.replaceChildren(new Option("No se pudieron cargar", ""));
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    if (!nombre.value.trim() || !contenido.value.trim() || !categoria.value) {
+      error.textContent = "Escribe el título, el contenido y elige una categoría.";
+      return;
+    }
+    guardar.disabled = true;
+    try {
+      const r = await (await fetch("api/tips.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: nombre.value.trim(), contenido: contenido.value.trim(), categoria_id: Number(categoria.value) }),
+      })).json();
+      if (!r.success) throw new Error(r.message || "No se pudo guardar.");
+      tips = null;
+      await cargarTips();
+      const nuevo = tips.find((t) => t.id === r.data.id) || { ...r.data, _titulo: normalizar(r.data.nombre) };
+      pintarTip(cuadro, nuevo, [], []);
+      cuadro.prepend(crear("p", "guardado", "✓ Tip guardado"));
+    } catch (err) {
+      error.textContent = err.message;
+      guardar.disabled = false;
+    }
+  });
 }
 
 // Vuelve a la pantalla inicial.
