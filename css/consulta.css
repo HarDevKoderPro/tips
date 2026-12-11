@@ -27,7 +27,7 @@ body {
 #app { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; background: var(--c-fondo); }
 
 /* Enlaces discretos de las esquinas */
-.consulta-barra { display: flex; justify-content: space-between; padding: 14px 20px; }
+.consulta-barra { display: flex; justify-content: flex-end; padding: 14px 20px; }
 .consulta-enlace {
   background: none; border: 0; color: var(--c-suave); font: inherit; font-size: 13px;
   text-decoration: none; cursor: pointer; padding: 4px 2px;

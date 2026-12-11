@@ -453,3 +453,4 @@ Checklist minimo por cambio:
 - 2026-12-11: La lista de resultados muestra solo títulos y categoría (sin fragmento del contenido); el contenido aparece al hacer clic. Versión de recursos: `20261211-11`.
 - 2026-12-11: Gestión desde la consulta: botón «Categorías» (arriba y en Ctrl+K) lista todos los tips agrupados por categoría («Sin categoría» primero, en naranja); en cada tip, selector de categoría que se asigna al cambiarlo (con «+ Nueva categoría…»), «Editar» (formulario título/categoría/contenido → `PUT api/tips.php`) y «Eliminar» con confirmación en la página (`DELETE`). Versión de recursos: `20261211-12`.
 - 2026-12-11: Salida de Categorías: «✕» en la lista y el botón de arriba cambia a «Volver a la consulta» (vuelve a los resultados de lo escrito o a la pantalla inicial). Versión de recursos: `20261211-13`.
+- 2026-12-11: Se quita el enlace «← SmartekSoft» de la barra: «Salir» es el regreso a las tarjetas de la landing. Versión de recursos: `20261211-14`.
