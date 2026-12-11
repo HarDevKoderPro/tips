@@ -148,6 +148,7 @@ function pintarTip(cuadro, tip, otros, palabras) {
 async function consultar(texto, elegido = null) {
   const conversacion = $("conversacion");
   $("consulta").classList.remove("vacia");
+  $("btn-nueva-consulta").hidden = false;
   // Cada consulta reemplaza a la anterior.
   conversacion.replaceChildren(crear("div", "mensaje-yo", elegido ? elegido.nombre : texto));
 
@@ -174,6 +175,18 @@ async function consultar(texto, elegido = null) {
   }
   conversacion.append(cuadro);
   conversacion.scrollTop = 0;
+}
+
+// Vuelve a la pantalla inicial, como un chat nuevo.
+function nuevaConsulta() {
+  const area = $("in-consulta");
+  $("conversacion").replaceChildren();
+  $("consulta").classList.add("vacia");
+  $("btn-nueva-consulta").hidden = true;
+  area.value = "";
+  ajustarAlto(area);
+  cerrarSugerencias();
+  area.focus();
 }
 
 /* ------------------------------------------------------------ sugerencias */
@@ -260,12 +273,16 @@ function iniciar() {
     } else if (abierta && e.key === "Escape") {
       e.preventDefault();
       cerrarSugerencias();
+    } else if (e.key === "Escape" && !area.value && !$("consulta").classList.contains("vacia")) {
+      e.preventDefault();
+      nuevaConsulta();
     } else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       if (abierta && activo >= 0) elegir(activo);
       else form.requestSubmit();
     }
   });
+  $("btn-nueva-consulta").addEventListener("click", nuevaConsulta);
   area.addEventListener("blur", () => setTimeout(cerrarSugerencias, 100));
   form.addEventListener("submit", (e) => {
     e.preventDefault();

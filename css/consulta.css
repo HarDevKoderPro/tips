@@ -142,3 +142,12 @@ body {
 .sugerencias li.activo { background: rgba(127, 219, 202, .1); }
 .sug-nombre { color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sug-cat { color: var(--c-suave); font-size: 12px; white-space: nowrap; flex-shrink: 0; }
+
+/* Botón «Nueva consulta» (solo después de buscar) */
+.consulta-derecha { display: flex; align-items: center; gap: 18px; }
+.consulta-nueva {
+  background: transparent; border: 1px solid #2c4050; color: var(--c-acento); border-radius: 18px;
+  font: inherit; font-size: 13px; padding: 5px 13px; cursor: pointer;
+}
+.consulta-nueva:hover { background: rgba(127, 219, 202, .08); border-color: var(--c-acento); }
+.consulta-nueva[hidden] { display: none; }
