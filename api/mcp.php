@@ -1,9 +1,9 @@
 <?php
 
-// Conector MCP de Tips ("segundo cerebro"): Claude (Claude Code, y más adelante claude.ai) consulta,
+// Conector MCP de Tips ("segundo cerebro"): Claude (Claude Code y claude.ai) consulta,
 // guarda y corrige tips por aquí. Transporte HTTP de MCP (JSON-RPC 2.0 por POST, respuesta JSON, sin SSE).
-// Acceso: cabecera "Authorization: Bearer <MCP_TOKEN>" (el token solo está en el .env del servidor y en la
-// configuración local de Claude Code). No hay herramienta para borrar; corregir guarda la versión anterior.
+// Acceso: cabecera "Authorization: Bearer <llave>" (MCP_TOKEN o MCP_TOKEN_WEB, solo en el .env del servidor,
+// en la configuración local de Claude Code y en el conector de claude.ai). No hay herramienta para borrar; corregir guarda la versión anterior.
 // Red de seguridad: todo lo que sale se pasa por ocultarSecretos() y no se guarda contenido con claves.
 
 require_once __DIR__ . '/config.php';
@@ -24,20 +24,28 @@ if ($metodoHttp !== 'POST') {
 
 // Evita que una página web abierta en el navegador hable con el conector.
 $origen = $_SERVER['HTTP_ORIGIN'] ?? '';
-if ($origen !== '' && $origen !== 'https://tips.smarteksoft.com') {
+if ($origen !== '' && !in_array($origen, ['https://tips.smarteksoft.com', 'https://claude.ai'], true)) {
     http_response_code(403);
     exit;
 }
 
-$tokenServidor = (string) getenv('MCP_TOKEN');
-if (strlen($tokenServidor) < 32) {
+// Una llave por cliente para poder revocarlas por separado: MCP_TOKEN (Claude Code) y MCP_TOKEN_WEB (claude.ai).
+$tokensServidor = array_values(array_filter(
+    [(string) getenv('MCP_TOKEN'), (string) getenv('MCP_TOKEN_WEB')],
+    static fn ($t) => strlen($t) >= 32
+));
+if (!$tokensServidor) {
     http_response_code(503);
     exit;
 }
 $cabeceras = function_exists('getallheaders') ? array_change_key_case(getallheaders(), CASE_LOWER) : [];
 $autorizacion = (string) ($cabeceras['authorization'] ?? $_SERVER['HTTP_AUTHORIZATION'] ?? '');
 $tokenCliente = preg_match('/^Bearer\s+(\S+)$/i', $autorizacion, $m) ? $m[1] : '';
-if ($tokenCliente === '' || !hash_equals($tokenServidor, $tokenCliente)) {
+$valido = false;
+foreach ($tokensServidor as $t) {
+    $valido = hash_equals($t, $tokenCliente) || $valido;
+}
+if ($tokenCliente === '' || !$valido) {
     header('WWW-Authenticate: Bearer');
     http_response_code(401);
     exit;
