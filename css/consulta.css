@@ -10,8 +10,8 @@
   --c-campo: #0f1318;
   --c-caja-borde: #1f262e;
   --c-borde-fuerte: #2d3640;
-  --c-texto: #cdd5de;
-  --c-fuerte: #f0f3f6;
+  --c-texto: #9ea7b3;
+  --c-fuerte: #e6edf3;
   --c-suave: #8b949e;
   --c-acento: #6cb6ff;
   --c-acento-fondo: #2f81f7;
@@ -62,7 +62,7 @@ body {
 }
 
 .respuesta {
-  border: 1px solid var(--c-caja-borde); border-top: 2px solid var(--c-acento); border-radius: 14px;
+  border: 1px solid var(--c-caja-borde); border-radius: 16px;
   padding: 20px 24px; margin-bottom: 26px; background: var(--c-caja);
   animation: aparecer .18s ease-out;
 }
@@ -156,7 +156,7 @@ body {
 .volver-lista:hover { text-decoration: underline; }
 
 /* Propuesta de tip nuevo (sin coincidencias) */
-.propuesta { border: 1px dashed var(--c-borde-fuerte); border-radius: 14px; padding: 20px 24px; margin-bottom: 26px; background: var(--c-caja); }
+.propuesta { border: 1px solid var(--c-caja-borde); border-radius: 16px; padding: 20px 24px; margin-bottom: 26px; background: var(--c-caja); }
 .propuesta-texto { font-size: 15px; color: var(--c-texto); }
 .propuesta-texto b { color: var(--c-fuerte); }
 .propuesta-sub { color: var(--c-suave); font-size: 13px; margin: 6px 0 14px; }
