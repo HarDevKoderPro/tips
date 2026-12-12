@@ -268,12 +268,16 @@ function pintarLista(cuadro, resultados, palabras, nota = "") {
 }
 
 // Debajo de los resultados: preguntar a Claude si ningún tip sirve.
-function otraOpcion() {
-  const div = crear("div", "otra-opcion", "¿Ninguno responde tu pregunta?");
+function otraOpcion(etiqueta = "¿Ninguno responde tu pregunta?") {
+  const div = crear("div", "otra-opcion", etiqueta);
   const b = crear("button", "btn-propuesta principal", "Preguntar a Claude");
   b.type = "button";
   b.title = "Ctrl + Enter";
-  b.addEventListener("click", () => preguntarClaude($("in-consulta").value.trim()));
+  b.addEventListener("click", () => {
+    const area = $("in-consulta");
+    if (area.value.trim()) preguntarClaude(area.value.trim());
+    else { area.placeholder = "Escribe aquí tu pregunta para Claude y pulsa Ctrl + Enter"; area.focus(); }
+  });
   div.append(b);
   return div;
 }
@@ -427,7 +431,7 @@ function pintarTip(cuadro, tip, { palabras = [], volver = null, aviso = "" } = {
   if (primero && /^H[1-4]$/.test(primero.tagName) && normalizar(primero.textContent).trim() === tip._titulo.trim()) primero.remove();
   resaltar(md, palabras);
   prepararCodigo(md);
-  cuadro.append(md);
+  cuadro.append(md, otraOpcion("¿Este tip no responde tu pregunta?"));
   $("conversacion").scrollTop = 0;
 }
 
