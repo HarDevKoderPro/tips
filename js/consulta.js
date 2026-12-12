@@ -9,7 +9,6 @@
 // elimina (con confirmación en la misma página).
 
 const $ = (id) => document.getElementById(id);
-const CLAUDE_NUEVO = "https://claude.ai/new";
 const MAX_RESULTADOS = 10;
 
 const PALABRAS_VACIAS = new Set(`
@@ -264,7 +263,19 @@ function pintarLista(cuadro, resultados, palabras, nota = "") {
   const volver = n > 1 ? { etiqueta: `← ${n} tips relacionados`, ir: () => pintarLista(cuadro, vigentes, palabras, nota) } : null;
   for (const tip of vigentes) lista.append(botonTip(tip, palabras, () => pintarTip(cuadro, tip, { palabras, volver })));
   cuadro.append(lista);
+  cuadro.append(otraOpcion());
   $("conversacion").scrollTop = 0;
+}
+
+// Debajo de los resultados: preguntar a Claude si ningún tip sirve.
+function otraOpcion() {
+  const div = crear("div", "otra-opcion", "¿Ninguno responde tu pregunta?");
+  const b = crear("button", "btn-propuesta principal", "Preguntar a Claude");
+  b.type = "button";
+  b.title = "Ctrl + Enter";
+  b.addEventListener("click", () => preguntarClaude($("in-consulta").value.trim()));
+  div.append(b);
+  return div;
 }
 
 // Todos los tips agrupados por categoría («Sin categoría» primero, para asignarlas).
@@ -458,12 +469,13 @@ function pintarPropuesta(cuadro, texto) {
   cuadro.className = "propuesta";
   const cab = crear("p", "propuesta-texto");
   cab.append("No hay ningún tip que coincida exactamente con ", crear("b", "", texto), ".");
-  cuadro.append(cab, crear("p", "propuesta-sub", "¿Quieres guardarlo como tip nuevo?"));
+  cuadro.append(cab, crear("p", "propuesta-sub", "Claude puede investigarlo (en tus tips y en internet) y luego lo guardas como tip."));
 
   const acciones = crear("div", "propuesta-acciones");
-  const claude = crear("a", "btn-propuesta principal", "Proponer con Claude ↗");
-  const peticion = `Redacta un tip para mis tips de Smarteksoft sobre: "${texto}". Muéstrame la propuesta y, si la apruebo, guárdala con el conector Smarteksoft MCP (guardar_tip).`;
-  Object.assign(claude, { href: `${CLAUDE_NUEVO}?q=${encodeURIComponent(peticion)}`, target: "_blank", rel: "noopener" });
+  const claude = crear("button", "btn-propuesta principal", "Preguntar a Claude");
+  claude.type = "button";
+  claude.title = "Ctrl + Enter";
+  claude.addEventListener("click", () => preguntarClaude(texto));
   const yo = crear("button", "btn-propuesta", "Escribirlo yo");
   yo.type = "button";
   yo.addEventListener("click", () => pintarEditor(cuadro, {
@@ -473,6 +485,144 @@ function pintarPropuesta(cuadro, texto) {
   }));
   acciones.append(claude, yo);
   cuadro.append(acciones);
+}
+
+/* ------------------------------------------------------ preguntar a Claude */
+
+// Claude Code corre en el VPS con la suscripción del usuario (contenedor pia-claude-1, ruta /terminal/
+// protegida por la sesión de Tips). Busca en los tips y, si no alcanzan, en internet; la respuesta se
+// muestra aquí como un tip. Las preguntas siguientes continúan la misma conversación hasta limpiar la caja.
+let sesionClaude = null;
+let controlClaude = null;
+
+function detenerClaude() {
+  if (controlClaude) controlClaude.abort();
+  controlClaude = null;
+}
+
+function renderizarMarkdown(md, texto) {
+  if (window.marked) md.innerHTML = window.marked.parse(texto);
+  else md.textContent = texto;
+}
+
+async function preguntarClaude(texto) {
+  if (!texto) return;
+  detenerClaude();
+  marcarCategorias(false);
+  $("consulta").classList.remove("vacia");
+  const continua = Boolean(sesionClaude);
+
+  const cuadro = crear("div", "respuesta");
+  cuadro.append(crear("p", "respuesta-titulo", tituloPropuesto(texto)));
+  const meta = crear("p", "respuesta-meta claude-meta", continua ? "Claude · continúa la conversación" : "Claude · investigando en tus tips e internet…");
+  const pasos = crear("ul", "claude-pasos");
+  const md = crear("div", "md");
+  const pie = crear("div", "claude-pie");
+  const detener = crear("button", "btn-mini", "Detener");
+  detener.type = "button";
+  detener.addEventListener("click", detenerClaude);
+  pie.append(detener);
+  cuadro.append(meta, pasos, md, pie);
+  $("conversacion").replaceChildren(cuadro);
+  $("conversacion").scrollTop = 0;
+
+  const agregarPaso = (t) => {
+    pasos.querySelector("li.activo")?.classList.remove("activo");
+    const li = crear("li", "activo", t);
+    pasos.append(li);
+  };
+  agregarPaso("Pensando…");
+
+  let parcial = "";
+  let pintado = false;
+  const pintarParcial = () => {
+    if (pintado) return;
+    pintado = true;
+    requestAnimationFrame(() => { pintado = false; renderizarMarkdown(md, parcial); });
+  };
+
+  const control = new AbortController();
+  controlClaude = control;
+  let final = null;
+  let error = "";
+  try {
+    const r = await fetch("/terminal/preguntar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pregunta: texto, sesion: sesionClaude }),
+      signal: control.signal,
+    });
+    if (!r.ok) {
+      const datos = await r.json().catch(() => null);
+      throw new Error(r.status === 401 ? "Tu sesión de Tips venció. Recarga la página." : datos?.message || `Error ${r.status}`);
+    }
+    const lector = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await lector.read();
+      if (done) break;
+      buffer += value;
+      let i;
+      while ((i = buffer.indexOf("\n\n")) >= 0) {
+        const bloque = buffer.slice(0, i);
+        buffer = buffer.slice(i + 2);
+        if (!bloque.startsWith("data: ")) continue;
+        const ev = JSON.parse(bloque.slice(6));
+        if (ev.tipo === "sesion") sesionClaude = ev.id;
+        else if (ev.tipo === "paso") agregarPaso(ev.texto);
+        else if (ev.tipo === "mensaje") { parcial = ""; }
+        else if (ev.tipo === "texto") { parcial += ev.delta; pintarParcial(); }
+        else if (ev.tipo === "fin") { final = ev; sesionClaude = ev.sesion || sesionClaude; }
+        else if (ev.tipo === "error") { error = ev.mensaje; if (ev.sesion) sesionClaude = ev.sesion; }
+      }
+    }
+  } catch (e) {
+    error = e.name === "AbortError" ? "Consulta detenida." : e.message;
+  }
+  if (controlClaude === control) controlClaude = null;
+  if (!cuadro.isConnected) return;
+
+  pasos.querySelector("li.activo")?.classList.remove("activo");
+  pasos.querySelector("li")?.remove(); // «Pensando…»
+  if (pasos.children.length) {
+    const resumen = crear("details", "claude-pasos-resumen");
+    const n = pasos.children.length;
+    resumen.append(crear("summary", "", n === 1 ? "1 paso" : `${n} pasos`), pasos);
+    meta.after(resumen);
+  } else {
+    pasos.remove();
+  }
+
+  if (final) {
+    meta.textContent = continua ? "Claude · continúa la conversación" : "Claude · respuesta";
+    const cabecera = [...cuadro.children].filter((n) => n !== md && n !== pie);
+    const mostrar = () => {
+      renderizarMarkdown(md, final.respuesta);
+      prepararCodigo(md);
+      const guardar = crear("button", "btn-propuesta principal", "Guardar como tip");
+      guardar.type = "button";
+      guardar.addEventListener("click", () => pintarEditor(cuadro, {
+        texto,
+        contenido: final.respuesta,
+        alCancelar: () => { cuadro.className = "respuesta"; mostrar(); },
+        alGuardar: (t) => pintarTip(cuadro, t, { aviso: "✓ Tip guardado" }),
+      }));
+      const seguir = crear("button", "btn-propuesta", "Preguntar algo más");
+      seguir.type = "button";
+      seguir.title = "Escribe en la caja y pulsa Ctrl + Enter: Claude recuerda esta conversación";
+      seguir.addEventListener("click", () => { const a = $("in-consulta"); a.value = ""; a.focus(); });
+      pie.replaceChildren(guardar, seguir, crear("span", "respuesta-meta", final.segundos ? `${final.segundos} s` : ""));
+      cuadro.replaceChildren(...cabecera, md, pie);
+    };
+    mostrar();
+  } else {
+    if (parcial) { renderizarMarkdown(md, parcial); prepararCodigo(md); }
+    meta.textContent = "Claude";
+    const otra = crear("button", "btn-propuesta", "Intentar de nuevo");
+    otra.type = "button";
+    otra.addEventListener("click", () => preguntarClaude(texto));
+    pie.replaceChildren(crear("span", "form-error", error || "Claude no respondió."), otra);
+  }
 }
 
 /* ------------------------------------------------------------ mini editor */
@@ -607,7 +757,7 @@ function nuevoTip() {
 }
 
 // Formulario para crear (sin tip) o editar (con tip).
-function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar }) {
+function pintarEditor(cuadro, { tip = null, texto = "", contenido: inicial = "", alCancelar, alGuardar }) {
   cuadro.replaceChildren();
   cuadro.className = "propuesta";
   const form = crear("form", "form-tip");
@@ -615,7 +765,7 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
   const nombre = crear("input");
   Object.assign(nombre, { value: tip ? tip.nombre : tituloPropuesto(texto), maxLength: 255, placeholder: "Título del tip" });
   const sel = selectorCategoria(tip?.categoria_id);
-  const editor = miniEditor(tip ? tip.contenido : "", tip ? 16 : 12);
+  const editor = miniEditor(tip ? tip.contenido : inicial, tip || inicial ? 16 : 12);
   const contenido = editor.area;
   const error = crear("p", "form-error");
   const guardar = crear("button", "btn-propuesta principal", tip ? "Guardar cambios" : "Guardar tip");
@@ -628,7 +778,7 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
   botones.append(guardar, cancelar);
   form.append(crear("p", "propuesta-sub", tip ? `Editar tip ${tip.id}` : "Nuevo tip"), campo("Título", nombre), campo("Categoría", sel.elemento), bloqueContenido(editor.elemento), error, botones);
   cuadro.append(form);
-  (tip || !texto ? nombre : contenido).focus();
+  (tip || inicial || !texto ? nombre : contenido).focus();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -654,6 +804,8 @@ function pintarEditor(cuadro, { tip = null, texto = "", alCancelar, alGuardar })
 // Vuelve a la pantalla inicial.
 function limpiar() {
   marcarCategorias(false);
+  detenerClaude();
+  sesionClaude = null;
   $("conversacion").replaceChildren();
   $("consulta").classList.add("vacia");
 }
@@ -676,7 +828,10 @@ function iniciar() {
     if (!area.value.trim()) limpiar();
   });
   area.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+      e.preventDefault();
+      if (area.value.trim()) preguntarClaude(area.value.trim());
+    } else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       form.requestSubmit();
     } else if (e.key === "Escape" && !area.value) {
@@ -690,6 +845,10 @@ function iniciar() {
   });
   $("btn-categorias").addEventListener("click", alternarCategorias);
   $("btn-nuevo-tip").addEventListener("click", nuevoTip);
+  area.addEventListener("preguntar-claude", () => {
+    if (area.value.trim()) preguntarClaude(area.value.trim());
+    else area.focus();
+  });
   cargarTips().catch(() => {});
   area.focus();
 }

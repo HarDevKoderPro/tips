@@ -21,8 +21,8 @@ services:
       - pia_internal
       - proxy
 
-  # Terminal web de Claude Code (tips.smarteksoft.com/terminal/, protegida por Caddy forward_auth
-  # contra api/terminal_auth.php). Sin shell: solo `claude` con el conector de tips y búsqueda web.
+  # Puente de Claude para la consulta (tips.smarteksoft.com/terminal/preguntar, protegido por Caddy
+  # forward_auth contra api/terminal_auth.php): ejecuta `claude -p` con el conector de tips y búsqueda web, sin shell.
   claude:
     build: ./claude
     restart: unless-stopped

@@ -245,19 +245,17 @@ body {
 .form-tip .mini-editor textarea:focus { border: 0; }
 .mini-vista { padding: 12px 14px; min-height: 200px; max-height: 50vh; overflow-y: auto; }
 
-/* Terminal de Claude: panel a la derecha (pantalla completa en móvil); la consulta se corre a la izquierda */
-.consulta-terminal { font-family: "Cascadia Mono", Consolas, Menlo, monospace; color: var(--c-claude); margin-right: 6px; }
-.consulta-terminal:hover, .consulta-terminal.activo { color: var(--c-fuerte); }
-.terminal-panel {
-  position: fixed; top: 0; right: 0; bottom: 0; width: min(52vw, 920px); z-index: 5;
-  display: flex; flex-direction: column; background: var(--c-caja); border-left: 1px solid var(--c-caja-borde);
-}
-body.con-terminal #app { right: min(52vw, 920px); }
-.terminal-barra { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--c-caja-borde); }
-.terminal-titulo { flex: 1; color: var(--c-claude); font-family: "Cascadia Mono", Consolas, Menlo, monospace; font-size: 13px; }
-.terminal-marco { flex: 1; min-height: 0; padding: 6px 0 0 8px; }
-.terminal-marco iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--c-caja); }
-@media (max-width: 900px) {
-  .terminal-panel { width: 100%; border-left: 0; }
-  body.con-terminal #app { right: 0; }
-}
+/* Respuesta de Claude: mismo cuadro que un tip, con los pasos (tips, internet) arriba */
+.claude-meta { color: var(--c-claude); }
+.claude-pasos { list-style: none; margin: 0 0 14px; padding: 0; font-size: 13px; color: var(--c-suave); }
+.claude-pasos li { padding: 3px 0 3px 20px; position: relative; }
+.claude-pasos li::before { content: "✓"; position: absolute; left: 2px; color: var(--c-exito); }
+.claude-pasos li.activo::before { content: ""; top: 8px; width: 9px; height: 9px; border: 2px solid var(--c-claude); border-right-color: transparent; border-radius: 50%; animation: girar .8s linear infinite; }
+.claude-pasos-resumen { font-size: 12.5px; color: var(--c-suave); margin: 0 0 14px; }
+.claude-pasos-resumen summary { cursor: pointer; }
+.claude-pasos-resumen .claude-pasos { margin: 6px 0 0; }
+.claude-pie { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--c-caja-borde); }
+.claude-pie .respuesta-meta { margin: 0 0 0 auto; }
+.otra-opcion { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-caja-borde); color: var(--c-suave); font-size: 13px; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .claude-pasos li.activo::before { animation: none; } }

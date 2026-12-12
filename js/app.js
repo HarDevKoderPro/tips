@@ -1,6 +1,6 @@
-import { iniciarMatrix } from "./efectos.js?v=20261211-18";
+import { iniciarMatrix } from "./efectos.js?v=20261211-19";
 
-const VERSION = "20261211-18";
+const VERSION = "20261211-19";
 const gate = document.getElementById("login-modal");
 const campo = iniciarMatrix(document.getElementById("campo"));
 let tipsModuleLoaded = false;
@@ -308,7 +308,7 @@ function alternarClave(idCampo, idBoton) {
 const sinAcentos = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const comandos = [
   { nombre: "Buscar en los tips", clave: "buscar consultar", accion: () => $("in-consulta").focus() },
-  { nombre: "Terminal de Claude", clave: "terminal claude preguntar ia internet consola", accion: () => abrirTerminal() },
+  { nombre: "Preguntar a Claude (lo escrito en la caja)", clave: "claude preguntar ia internet investigar", accion: () => $("in-consulta").dispatchEvent(new CustomEvent("preguntar-claude")) },
   { nombre: "Crear tip", clave: "nuevo crear tip", accion: () => $("btn-nuevo-tip").click() },
   { nombre: "Ver tips por categoría", clave: "categorias listar", accion: () => $("btn-categorias").click() },
   { nombre: "Ir a SmartekSoft (inicio)", clave: "inicio home smarteksoft landing", accion: () => { window.location.href = LANDING; } },
@@ -383,54 +383,10 @@ function configurarPaleta() {
   });
 }
 
-/* ----------------------------------------------------------- terminal Claude */
-
-// Claude Code en el VPS (ttyd en /terminal/, Caddy exige la sesión de Tips). Al ocultar el panel
-// el iframe sigue vivo, así la conversación se conserva mientras la página esté abierta.
-const TERMINAL_URL = "/terminal/";
-
-function crearTerminal() {
-  const marco = document.createElement("iframe");
-  marco.src = TERMINAL_URL;
-  marco.title = "Terminal de Claude";
-  $("terminal-marco").replaceChildren(marco);
-  return marco;
-}
-
-function abrirTerminal() {
-  const marco = $("terminal-marco").querySelector("iframe") || crearTerminal();
-  $("terminal-panel").classList.remove("hidden");
-  document.body.classList.add("con-terminal");
-  $("btn-terminal").classList.add("activo");
-  setTimeout(() => marco.focus(), 50);
-}
-
-function cerrarTerminal() {
-  $("terminal-panel").classList.add("hidden");
-  document.body.classList.remove("con-terminal");
-  $("btn-terminal").classList.remove("activo");
-  $("in-consulta")?.focus();
-}
-
-function alternarTerminal() {
-  if ($("terminal-panel").classList.contains("hidden")) abrirTerminal();
-  else cerrarTerminal();
-}
-
-function configurarTerminal() {
-  $("btn-terminal").addEventListener("click", alternarTerminal);
-  $("btn-terminal-cerrar").addEventListener("click", cerrarTerminal);
-  $("btn-terminal-nueva").addEventListener("click", () => { crearTerminal().focus(); });
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.code === "Backquote") { e.preventDefault(); alternarTerminal(); }
-  });
-}
-
 /* --------------------------------------------------------------------- inicio */
 
 function configurarNavegacion() {
   $("btn-cerrar-sesion-tips").addEventListener("click", cerrarSesion);
-  configurarTerminal();
   $("in-codigo").name = nombreAlAzar();
   bloquearRelleno("in-codigo");
   bloquearRelleno("in-clave");
