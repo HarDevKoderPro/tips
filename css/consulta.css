@@ -259,3 +259,9 @@ body {
 .otra-opcion { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-caja-borde); color: var(--c-suave); font-size: 13px; }
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .claude-pasos li.activo::before { animation: none; } }
+
+/* Conversación con Claude: aviso sobre la caja y respuestas apiladas */
+.modo-claude { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 8px; font-size: 12.5px; color: var(--c-claude); }
+.modo-claude button { background: none; border: 1px solid var(--c-caja-borde); border-radius: 999px; color: var(--c-suave); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
+.modo-claude button:hover { color: var(--c-fuerte); border-color: var(--c-borde-fuerte); }
+.respuesta-claude { scroll-margin-top: 8px; }

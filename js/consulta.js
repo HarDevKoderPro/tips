@@ -338,6 +338,7 @@ function alternarCategorias() {
 }
 
 async function verCategorias() {
+  salirModoClaude();
   marcarCategorias(true);
   $("consulta").classList.remove("vacia");
   const conversacion = $("conversacion");
@@ -499,6 +500,39 @@ function pintarPropuesta(cuadro, texto) {
 let sesionClaude = null;
 let controlClaude = null;
 
+// Modo conversación: mientras está activo, Enter responde a Claude, borrar la caja no limpia la
+// pantalla y las respuestas se apilan. Se sale con «Terminar», Esc con la caja vacía, Categorías o Nuevo tip.
+const PLACEHOLDER_TIPS = "Escribe tu consulta… (ej. ¿cómo deshago el último commit?)";
+const PLACEHOLDER_CLAUDE = "Responde a Claude… (Enter para enviar)";
+let modoClaude = false;
+
+function entrarModoClaude() {
+  modoClaude = true;
+  const area = $("in-consulta");
+  area.value = "";
+  area.placeholder = PLACEHOLDER_CLAUDE;
+  ajustarAlto(area);
+  $("modo-claude").classList.remove("hidden");
+  $("consulta-pie-texto").textContent = "Enter: responder a Claude · Shift + Enter: nueva línea";
+}
+
+function salirModoClaude() {
+  detenerClaude();
+  sesionClaude = null;
+  if (!modoClaude) return;
+  modoClaude = false;
+  $("in-consulta").placeholder = PLACEHOLDER_TIPS;
+  $("modo-claude").classList.add("hidden");
+  $("consulta-pie-texto").textContent = "Enter: buscar en tips · Ctrl + Enter: preguntar a Claude";
+}
+
+function terminarConversacion() {
+  salirModoClaude();
+  $("in-consulta").value = "";
+  limpiar();
+  $("in-consulta").focus();
+}
+
 function detenerClaude() {
   if (controlClaude) controlClaude.abort();
   controlClaude = null;
@@ -514,9 +548,10 @@ async function preguntarClaude(texto) {
   detenerClaude();
   marcarCategorias(false);
   $("consulta").classList.remove("vacia");
-  const continua = Boolean(sesionClaude);
+  const continua = Boolean(sesionClaude) && $("conversacion").querySelector(".respuesta-claude") !== null;
+  entrarModoClaude();
 
-  const cuadro = crear("div", "respuesta");
+  const cuadro = crear("div", "respuesta respuesta-claude");
   cuadro.append(crear("p", "respuesta-titulo", tituloPropuesto(texto)));
   const meta = crear("p", "respuesta-meta claude-meta", continua ? "Claude · continúa la conversación" : "Claude · investigando en tus tips e internet…");
   const pasos = crear("ul", "claude-pasos");
@@ -527,8 +562,10 @@ async function preguntarClaude(texto) {
   detener.addEventListener("click", detenerClaude);
   pie.append(detener);
   cuadro.append(meta, pasos, md, pie);
-  $("conversacion").replaceChildren(cuadro);
-  $("conversacion").scrollTop = 0;
+  // En la conversación cada respuesta se agrega debajo de la anterior, como un chat.
+  if (continua) $("conversacion").append(cuadro);
+  else $("conversacion").replaceChildren(cuadro);
+  cuadro.scrollIntoView({ block: "start", behavior: "smooth" });
 
   const agregarPaso = (t) => {
     pasos.querySelector("li.activo")?.classList.remove("activo");
@@ -608,13 +645,13 @@ async function preguntarClaude(texto) {
       guardar.addEventListener("click", () => pintarEditor(cuadro, {
         texto,
         contenido: final.respuesta,
-        alCancelar: () => { cuadro.className = "respuesta"; mostrar(); },
+        alCancelar: () => { cuadro.className = "respuesta respuesta-claude"; mostrar(); },
         alGuardar: (t) => pintarTip(cuadro, t, { aviso: "✓ Tip guardado" }),
       }));
-      const seguir = crear("button", "btn-propuesta", "Preguntar algo más");
+      const seguir = crear("button", "btn-propuesta", "Responder");
       seguir.type = "button";
-      seguir.title = "Escribe en la caja y pulsa Ctrl + Enter: Claude recuerda esta conversación";
-      seguir.addEventListener("click", () => { const a = $("in-consulta"); a.value = ""; a.focus(); });
+      seguir.title = "Escribe tu respuesta en la caja y pulsa Enter: Claude recuerda esta conversación";
+      seguir.addEventListener("click", () => $("in-consulta").focus());
       pie.replaceChildren(guardar, seguir, crear("span", "respuesta-meta", final.segundos ? `${final.segundos} s` : ""));
       cuadro.replaceChildren(...cabecera, md, pie);
     };
@@ -747,6 +784,7 @@ function bloqueContenido(editor) {
 
 // Abre el formulario vacío para crear un tip desde el botón «+ Nuevo tip».
 function nuevoTip() {
+  salirModoClaude();
   marcarCategorias(false);
   $("consulta").classList.remove("vacia");
   const cuadro = crear("div");
@@ -808,8 +846,7 @@ function pintarEditor(cuadro, { tip = null, texto = "", contenido: inicial = "",
 // Vuelve a la pantalla inicial.
 function limpiar() {
   marcarCategorias(false);
-  detenerClaude();
-  sesionClaude = null;
+  salirModoClaude();
   $("conversacion").replaceChildren();
   $("consulta").classList.add("vacia");
 }
@@ -828,8 +865,8 @@ function iniciar() {
   form.dataset.listo = "1";
   area.addEventListener("input", () => {
     ajustarAlto(area);
-    // Al borrar todo lo escrito, la pantalla vuelve al inicio.
-    if (!area.value.trim()) limpiar();
+    // Al borrar todo lo escrito, la pantalla vuelve al inicio (salvo en la conversación con Claude).
+    if (!area.value.trim() && !modoClaude) limpiar();
   });
   area.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) {
@@ -839,16 +876,20 @@ function iniciar() {
       e.preventDefault();
       form.requestSubmit();
     } else if (e.key === "Escape" && !area.value) {
-      limpiar();
+      if (modoClaude) terminarConversacion();
+      else limpiar();
     }
   });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const texto = area.value.trim();
-    if (texto) consultar(texto);
+    if (!texto) return;
+    if (modoClaude) preguntarClaude(texto);
+    else consultar(texto);
   });
   $("btn-categorias").addEventListener("click", alternarCategorias);
   $("btn-nuevo-tip").addEventListener("click", nuevoTip);
+  $("btn-terminar-claude").addEventListener("click", terminarConversacion);
   area.addEventListener("preguntar-claude", () => {
     if (area.value.trim()) preguntarClaude(area.value.trim());
     else area.focus();

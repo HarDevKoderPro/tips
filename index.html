@@ -9,8 +9,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <title>Tips · SmartekSoft</title>
-  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-20" />
-  <link rel="stylesheet" href="css/consulta.css?v=20261211-20" />
+  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-21" />
+  <link rel="stylesheet" href="css/consulta.css?v=20261211-21" />
   <link rel="icon" href="./images/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="./images/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="shortcut icon" href="./images/favicon.ico?v=2" />
@@ -34,10 +34,14 @@
         <h1 class="consulta-saludo">¿Qué necesitas <span>consultar</span>?</h1>
       </div>
       <form id="form-consulta" class="consulta-caja" autocomplete="off">
+        <div id="modo-claude" class="modo-claude hidden">
+          <span>Conversación con Claude</span>
+          <button id="btn-terminar-claude" type="button" title="Termina la conversación y vuelve a buscar en tus tips (Esc con la caja vacía)">Terminar ✕</button>
+        </div>
         <textarea id="in-consulta" rows="1" placeholder="Escribe tu consulta… (ej. ¿cómo deshago el último commit?)" aria-label="Qué necesitas consultar" spellcheck="false"></textarea>
         <div class="consulta-pie">
           <span id="consulta-total"></span>
-          <span>Enter: buscar en tips · Ctrl + Enter: preguntar a Claude</span>
+          <span id="consulta-pie-texto">Enter: buscar en tips · Ctrl + Enter: preguntar a Claude</span>
         </div>
       </form>
     </main>
@@ -112,7 +116,7 @@
   <!-- Marked.js para renderizar Markdown -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script src="js/app.js?v=20261211-20" type="module" defer></script>
+  <script src="js/app.js?v=20261211-21" type="module" defer></script>
 </body>
 
 </html>
