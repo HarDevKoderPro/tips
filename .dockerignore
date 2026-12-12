@@ -14,3 +14,6 @@ Dockerfile
 compose.yml
 scripts
 .gitattributes
+
+# Terminal de Claude (contenedor claude): no se sirve por Apache
+claude

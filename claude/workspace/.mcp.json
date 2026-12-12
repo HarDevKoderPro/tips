@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tips": {
+      "type": "http",
+      "url": "http://pia-app-1/api/mcp.php",
+      "headers": {
+        "Authorization": "Bearer ${MCP_TOKEN}"
+      }
+    }
+  }
+}

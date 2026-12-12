@@ -9,8 +9,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#000000" />
   <title>Tips · SmartekSoft</title>
-  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-17" />
-  <link rel="stylesheet" href="css/consulta.css?v=20261211-17" />
+  <link rel="stylesheet" href="css/smarteksoft.css?v=20261211-18" />
+  <link rel="stylesheet" href="css/consulta.css?v=20261211-18" />
   <link rel="icon" href="./images/favicon.svg?v=2" type="image/svg+xml" />
   <link rel="icon" href="./images/favicon-32.png?v=2" type="image/png" sizes="32x32" />
   <link rel="shortcut icon" href="./images/favicon.ico?v=2" />
@@ -23,6 +23,7 @@
   <div id="app" class="screen-hidden">
     <header class="consulta-barra">
       <div class="consulta-derecha">
+        <button id="btn-terminal" class="consulta-enlace consulta-terminal" type="button" title="Terminal de Claude (Ctrl + `)">&gt;_ Terminal</button>
         <button id="btn-nuevo-tip" class="consulta-nuevo" type="button">+ Nuevo tip</button>
         <button id="btn-categorias" class="consulta-enlace" type="button">Categorías</button>
         <button id="btn-cerrar-sesion-tips" class="consulta-enlace" type="button">Salir</button>
@@ -42,6 +43,16 @@
       </form>
     </main>
   </div>
+
+  <!-- Terminal de Claude (contenedor pia-claude-1 en /terminal/); el iframe se crea al abrirla y se conserva al ocultarla -->
+  <aside id="terminal-panel" class="terminal-panel hidden" aria-label="Terminal de Claude">
+    <div class="terminal-barra">
+      <span class="terminal-titulo">&gt;_ Claude</span>
+      <button id="btn-terminal-nueva" class="consulta-enlace" type="button" title="Cierra esta conversación y abre otra">Nueva sesión</button>
+      <button id="btn-terminal-cerrar" class="consulta-enlace" type="button" aria-label="Ocultar terminal" title="Ocultar (Ctrl + `)">✕</button>
+    </div>
+    <div id="terminal-marco" class="terminal-marco"></div>
+  </aside>
 
   <!-- ACCESO RESTRINGIDO: pantalla completa mientras no hay sesión -->
   <div id="login-modal" class="pantalla hidden" role="dialog" aria-modal="true" aria-labelledby="gate-title">
@@ -112,7 +123,7 @@
   <!-- Marked.js para renderizar Markdown -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
-  <script src="js/app.js?v=20261211-17" type="module" defer></script>
+  <script src="js/app.js?v=20261211-18" type="module" defer></script>
 </body>
 
 </html>

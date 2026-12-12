@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__tips__buscar_tips",
+      "mcp__tips__leer_tip",
+      "mcp__tips__listar_categorias",
+      "WebSearch",
+      "WebFetch"
+    ],
+    "ask": [
+      "mcp__tips__guardar_tip",
+      "mcp__tips__corregir_tip"
+    ],
+    "deny": [
+      "Bash",
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Read",
+      "Glob",
+      "Grep",
+      "Task",
+      "Agent"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "enableAllProjectMcpServers": true
+}
