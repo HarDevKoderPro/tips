@@ -1,378 +1,128 @@
-> **AVISO (2026-11-22): este archivo está parcialmente desactualizado.** El proyecto se llama ahora **SmartekSoft**
-> (repo `HarDevKoderPro/tips` desde 2026-12-05, antes `SmarTekSoft` y `buscatips`; carpeta local `D:\VPS\apps\tips`).
-> Cambios posteriores a este texto: el login de Google se eliminó y se entra solo con **clave maestra** + código de recuperación
-> (`api/auth.php`, `api/clave_maestra.php`, `scripts/clave-maestra.php`). Desde 2026-12-05 la app es **solo Tips**:
-> tras la clave se entra directo a los tips; el inicio con tarjetas (Drive, Clases, Mis apps…) y `api/estado.php` pasaron a la
-> landing `smarteksoft.com` (repo `HarDevKoderPro/smarteksoft`). El acceso conserva el estilo de Mini Editor Web (`css/smarteksoft.css`, `js/efectos.js`). Las secciones que hablan de Google, PIA o BuscaTips son históricas.
-> **Pase desde la landing (2026-12-10):** la tarjeta Tips de `smarteksoft.com` abre `/api/ir.php?app=tips`, que redirige a `tips.smarteksoft.com/#pase=…` con un pase firmado (HMAC-SHA256, 60 s, un solo uso). `js/app.js` lo quita de la barra y lo canjea con `api/auth.php` (accion `pase`, verificación en `api/pase.php`, nonces en la tabla `pases_usados`); si no sirve, vuelve a la landing.
-> **Tips depende de la landing (2026-12-10):** se abre en la misma pestaña desde las tarjetas; sin sesión, «Salir» y «← SmartekSoft» vuelven a `https://smarteksoft.com/` (las tarjetas). Al cargar y en cada latido consulta `smarteksoft.com/api/auth.php` (con cookies; CORS permitido allá solo a los orígenes con pase; `connect-src` incluye `https://smarteksoft.com`): si la sesión de la landing se cerró o venció, cierra la de Tips. Esa consulta también mantiene viva la sesión de la landing. El formulario de clave propio de Tips ya no se muestra. Secreto `PASE_SECRETO` solo en `/opt/apps/pia/.env` (mismo valor que `PASE_SECRETO_TIPS` en `/opt/apps/smarteksoft/.env`). Rotarlo: cambiarlo en los dos `.env` y `docker compose up -d` en ambos.
-> **Conector MCP «segundo cerebro» (2026-12-11):** `api/mcp.php` (MCP por HTTP, JSON-RPC por POST, sin SSE) con herramientas `buscar_tips`, `leer_tip`, `listar_categorias`, `guardar_tip` y `corregir_tip` (sin borrar; corregir guarda la versión anterior en la tabla `tips_historial`, que se crea sola). Acceso con `Authorization: Bearer <MCP_TOKEN>` (token solo en `/opt/apps/pia/.env` y en la config de usuario de Claude Code, servidor `tips`); sin token el conector responde 503. Rechaza `Origin` ajeno. Red de seguridad: `ocultarSecretos()` en todo lo que sale y `contieneSecretos()` impide guardar claves. Fase 2 (2026-12-11): conector personalizado de claude.ai con «API key» → `Authorization: Bearer`, llave propia `MCP_TOKEN_WEB` (se revoca vaciándola en el `.env` y con `docker compose up -d`); se acepta también el `Origin` `https://claude.ai`.
-> **Interfaz minimalista de consulta (2026-12-11):** la página es solo una caja estilo chat («¿Qué necesitas consultar?», tema casi negro): `js/consulta.js` carga los tips de `api/tips.php`, busca en título y contenido sin tildes (mismo puntaje que `buscar_tips` del conector) y muestra el mejor tip completo en un cuadro resaltado, con «También:» para las demás coincidencias y «Abrir Claude ↗» si no hay nada. Desde v20261211-08 la consulta es en lenguaje natural y con Enter se lista primero los tips relacionados (ver historial). Cada consulta reemplaza a la anterior y el texto buscado queda en la caja (borrarlo todo vuelve a la pantalla inicial); mientras se escribe, una lista (`#sugerencias`, hasta 8, flechas + Enter o clic) muestra los tips relacionados para escoger uno. Sin botones: se busca con Enter; Esc con la caja vacía también vuelve al inicio. Estilos en `css/consulta.css`. Se eliminaron `css/style.css`, `js/script.js` y `js/libreria.js` (lista lateral, editor, categorías): crear y corregir tips se hace desde Claude con el conector. La API CRUD (`api/tips.php`, `api/categorias.php`) se conserva. Las secciones 4.x de abajo describen la interfaz anterior.
-> **Preguntar a Claude desde la consulta (2026-12-11, reemplaza a la terminal ttyd):** con **Ctrl+Enter** en la caja, el botón «Preguntar a Claude» (bajo los resultados o cuando no hay coincidencias) o Ctrl+K, `js/consulta.js` (`preguntarClaude`) hace `POST /terminal/preguntar` y muestra en el mismo cuadro de los tips los pasos (búsqueda en tips, en internet, páginas leídas) y la respuesta en Markdown, con «Guardar como tip» (abre el editor con la respuesta) y «Preguntar algo más» (la siguiente pregunta continúa la conversación con `--resume` hasta borrar la caja). El contenedor `claude` (`claude/`, `pia-claude-1`, red `proxy`) corre `claude/servidor.js`: un puente Node sin dependencias que ejecuta `claude -p --output-format stream-json` y reenvía eventos SSE (`sesion`, `paso`, `mensaje`, `texto`, `fin`, `error`); exige `Origin: https://tips.smarteksoft.com`, máximo 2 consultas simultáneas y 5 min. Claude Code usa la suscripción del usuario (`CLAUDE_CODE_OAUTH_TOKEN` de `claude setup-token`, solo en `/opt/apps/pia/.env`), el conector de tips por la red interna (`claude/workspace/.mcp.json` → `http://pia-app-1/api/mcp.php` con `MCP_TOKEN`) y WebSearch/WebFetch; `claude/managed-settings.json` niega Bash, Edit, Write, Read, Glob, Grep, Agent, `guardar_tip` y `corregir_tip`. Instrucciones y formato de respuesta en `claude/workspace/CLAUDE.md`. Contenedor `read_only`, sin capacidades, `no-new-privileges`, 1 GB; `~/.claude` (sesiones) en el volumen `claude_home`. Caddy (`/opt/caddy/Caddyfile`, bloque `tips.smarteksoft.com`) envía `/terminal*` a `pia-claude-1:7681` tras `forward_auth` contra `api/terminal_auth.php` (204 con sesión admin, 401 sin ella). `claude/` está en `.dockerignore`.
-> Contexto vigente y pendientes: memoria de Claude `smarteksoft-sitio-personal.md`.
+# CLAUDE.md · Tips (SmartekSoft)
 
-# CLAUDE.md - Contexto operativo de BuscaTips
+Contexto operativo del proyecto. **Regla:** cada cambio al proyecto actualiza este archivo en el mismo commit (sección afectada + historial al final). Responder en español.
 
-Este documento es la base de contexto para cualquier agente (humano o IA) que trabaje en este repositorio.
+## 1) Qué es
 
-Regla obligatoria: **cada vez que se modifique el proyecto, se debe actualizar este archivo (`CLAUDE.md`) en el mismo cambio** (codigo, docs, infra, estructura, flujo, API o dependencias).
+Tips es la base de conocimiento técnico personal del usuario (comandos, procedimientos, snippets en Markdown) en **https://tips.smarteksoft.com**, parte del sitio privado SmartekSoft. Se consulta de tres formas:
 
-## 1) Objetivo del proyecto
+1. **Consulta en la página:** una caja estilo chat que busca en los tips (Enter).
+2. **Preguntar a Claude desde la misma página** (Ctrl+Enter o botón azul): Claude Code, con la suscripción del usuario, busca en los tips y, si no alcanzan, en internet; la respuesta se muestra como un tip y se puede guardar.
+3. **Conector MCP** `api/mcp.php` para Claude Code (PC) y claude.ai: buscar, leer, guardar y corregir tips.
 
-BuscaTips es una aplicacion web para guardar, buscar y administrar tips tecnicos en formato Markdown.
+Nombres históricos: BuscaTips → PIA → SmarTekSoft → Tips. Repo `HarDevKoderPro/tips` (**público**), rama única `main`, carpeta local `D:\VPS\apps\tips`, en el servidor `/opt/apps/pia` (contenedores `pia-*`).
 
-- Frontend SPA ligera en HTML/CSS/JS (modulos ES6)
-- Backend PHP con API REST
-- Persistencia en MySQL (tabla `tips`)
-
-Casos principales:
-
-- Buscar tips por texto en tiempo real
-- Ver tip renderizado (Markdown -> HTML)
-- Crear/editar/eliminar tips (CRUD)
-- Uso responsive: en mobile se prioriza consulta (sin acciones de edicion)
-
-## 2) Estado actual del repositorio (snapshot real)
-
-Estructura detectada actualmente:
+## 2) Estructura
 
 ```text
-BuscaTips/
+tips/
+|- index.html                 página única: consulta, editor, acceso, paleta Ctrl+K
+|- css/consulta.css           estilos de la consulta (paleta en variables :root)
+|- css/smarteksoft.css        estilos del acceso (estilo Mini Editor Web)
+|- js/app.js                  sesión, pase de la landing, latido, paleta Ctrl+K; carga consulta.js
+|- js/consulta.js             búsqueda, lista, tip completo, categorías, editor Markdown, conversación con Claude
+|- js/efectos.js              fondo Matrix del acceso
+|- api/config.php             entorno, PDO, responderJSON()
+|- api/sesion.php             sesión segura (cookie pia_session, 5 min de inactividad)
+|- api/auth.php               GET estado; POST login | recuperar | pase | logout (freno de intentos)
+|- api/clave_maestra.php      clave maestra (bcrypt) y código de recuperación (tabla acceso_maestro)
+|- api/pase.php               verificación del pase firmado de la landing (tabla pases_usados)
+|- api/tips.php               CRUD de tips
+|- api/categorias.php         CRUD de categorías
+|- api/mcp.php                conector MCP (JSON-RPC por POST, Bearer)
+|- api/terminal_auth.php      verificación de sesión para Caddy (forward_auth de /terminal*)
+|- api/test_conexion.php      prueba de conexión PDO
+|- claude/                    contenedor del puente de Claude (no entra en la imagen de Apache)
+|  |- Dockerfile              node:22 + Claude Code (versión fija) + tini
+|  |- servidor.js             POST /terminal/preguntar → `claude -p` → eventos SSE
+|  |- managed-settings.json   permisos fijos de Claude Code
+|  |- workspace/CLAUDE.md     instrucciones y formato de respuesta de Claude
+|  |- workspace/.mcp.json     conector de tips por la red interna
+|- infra/csp.conf             Content-Security-Policy (Apache)
+|- scripts/clave-maestra.php  define o cambia la clave maestra (CLI)
+|- scripts/usuario.php        crea usuarios / cambia contraseña (CLI, heredado)
+|- scripts/backup-db.sh       respaldo diario de la BD
+|- migrations/000-003         esquema SQL (aplicación manual)
+|- images/                    favicon "S" y apple-touch-icon
+|- privacy.html, terms.html   páginas legales heredadas de Google OAuth
+|- Dockerfile, compose.yml, .env.example, .dockerignore, .gitattributes
 |- .github/workflows/deploy.yml
-|- CLAUDE.md
-|- api/config.php
-|- api/auth.php
-|- api/sesion.php
-|- api/categorias.php
-|- api/tips.php
-|- api/test_conexion.php
-|- Dockerfile
-|- .dockerignore
-|- .gitattributes
-|- scripts/backup-db.sh
-|- compose.yml
-|- .env.example
-|- css/style.css
-|- fonts/openSans.ttf
-|- images/favicon.svg, favicon.ico, favicon-32.png, apple-touch-icon.png (letra "S" blanca sobre azul)
-|- index.html
-|- privacy.html
-|- terms.html
-|- js/app.js
-|- js/libreria.js
-|- js/script.js
-|- migrations/000_create_schema.sql
-|- migrations/001_add_categorias.sql
-|- migrations/002_add_usuarios_y_roles.sql
-|- migrations/003_add_rol_invitado.sql
-|- README.md
 ```
 
-Nota de transicion: el nombre funcional del producto pasa a `PIA (Personal Information Admin)`, manteniendo BuscaTips como modulo interno de tips durante la migracion.
-
-## 3) Arquitectura y flujo
-
-Flujo de datos general:
-
-1. Usuario aterriza en `Home` (PIA) en `index.html`
-2. `js/app.js` consulta la sesión y exige el inicio de sesión con Google antes de acceder al contenido
-3. `api/auth.php` valida la identidad de Google, vincula la cuenta local y crea la sesión PHP
-4. `js/app.js` maneja rutas hash (`#home`, `#tips`, `#drive`)
-5. Al entrar a Tips, `js/script.js` orquesta UI de tips y usa `js/libreria.js`
-6. `js/libreria.js` consume `api/tips.php` via `fetch`
-7. `api/tips.php` enruta por metodo HTTP y usa `api/config.php`
-8. `api/config.php` abre conexion PDO y responde JSON estandarizado
-9. MySQL persiste las tablas `tips`, `categorias`, `usuarios`, `roles` e `identidades_usuario`
-10. Frontend renderiza Markdown con `marked` y resalta bloques de código con `highlight.js` desde CDN
-
-## 4) Frontend (detalle operativo)
-
-### 4.1 `index.html`
-
-- Define 3 pantallas en la misma SPA:
-  - `#home-screen` (modulos PIA)
-  - `#app` (modulo Tips heredado)
-  - `#drive-screen` (placeholder Drive Fase 1)
-- Fondo visual global oscuro minimalista
-- Layout Tips conserva `#sidebar` y `#contenido`
-- Buscador: input `#buscador` con placeholder `Buscar por nombre...`; al escribir expande automáticamente los resultados colapsados
-- Filtro de categoría: select `#filtro-categoria`; combina categoría y texto con criterio AND
-- Filtro de categoría con control adyacente para colapsar o expandir su lista; los contadores se muestran en la gestión de categorías
-- Tabla de resultados: `#resultados-body`
-- Boton crear: `#btn-crear-tip` (desktop)
-- Toggle mobile de resultados: `#btn-toggle-resultados`
-- Carga `marked.min.js` y la distribución de navegador de `highlight.js` por CDN, además de `js/app.js` como modulo principal
-
-### 4.2 `js/app.js` (shell PIA + router)
-
-Responsabilidades principales:
-
-- Gestionar rutas hash (`#home`, `#tips`, `#drive`)
-- Mostrar/ocultar pantallas via clase `screen-hidden`
-- Conectar botones de modulos (`Tips`, `Drive`) y retorno a Home
-- Cargar modulo Tips de forma diferida al entrar a `#tips`
-- Importar `script.js` con el mismo parámetro de versión de recursos estáticos para invalidar caché tras deploy
-- Solicitar el inicio de sesión Google desde Home y conservar el usuario autenticado entre módulos
-- Al confirmar la sesión, volver a resolver la ruta del hash para que una recarga en `#tips` o `#drive` conserve el módulo abierto
-- Navegar con `navegar(ruta)`: si el hash ya coincide con el destino, resuelve la ruta directamente porque el navegador no dispara `hashchange`
-- Los botones `Inicio PIA` y `Volver al inicio` de los módulos solo regresan a Home; la sesión se cierra únicamente con el icono junto al título `PIA Tips`
-- Google Identity Services se inicializa con `auto_select` y `prompt()` (FedCM): si el navegador tiene una única cuenta de Google que ya autorizó PIA, inicia sesión sin clic; con otra cuenta, varias o ninguna muestra el login. Al cerrar sesión se llama a `disableAutoSelect()` para no reingresar automáticamente
-
-### 4.3 `js/script.js` (orquestador Tips)
-
-Correccion de inicializacion relevante:
-
-- El modulo ahora inicializa tanto si se carga antes como despues de `DOMContentLoaded`
-- Evita perdida de eventos/UI cuando `script.js` se importa de forma diferida desde `js/app.js`
-
-Responsabilidades principales:
-
-- Inicializar app cuando el modulo esta disponible (antes o despues de `DOMContentLoaded`)
-- Importar `libreria.js` con el parámetro de versión compartido para invalidar caché tras deploy
-- Cargar cache local con `cargarTips()`
-- Gestionar busqueda con:
-  - filtro local inmediato
-  - debounce (400ms)
-  - `AbortController` para cancelar requests obsoletos
-  - control de version de busqueda (`searchVersion`)
-- Abrir editor unificado para crear/editar
-- Crear categorías desde el selector del editor mediante `+ Crear nueva categoria...`; la categoría es obligatoria para guardar
-- Gestionar categorías desde el botón `Gestionar categorias`: renombrar cualquiera y eliminar solo las que no tengan tips asignados
-- Manejar eliminacion con confirmacion
-- Mostrar mensajes temporales de exito
-- Mantener el estado de colapso de resultados por categoría durante la sesión
-- Habilitar las acciones de modificación únicamente para rol `admin`; los invitados ven los controles desactivados
-
-Eventos custom usados:
-
-- `activarEdicion`
-- `activarEliminacion`
-
-### 4.4 `js/libreria.js` (servicios + render Tips)
-
-Responsabilidades principales:
-
-- Cache en memoria: `tipsData`
-- CRUD API:
-  - `cargarTips`
-  - `buscarTipsAPI`
-  - `crearTip`
-  - `editarTip`
-  - `eliminarTip`
-- Categorías API: `cargarCategorias`, `crearCategoria`, `editarCategoria`, `eliminarCategoria`
-- Filtrado local por nombre (normalizado sin acentos)
-- Filtrado local por categoría: `filtrarPorCategoria`
-- Re-filtrado de resultados API por nombre: `filtrarResultadosAPI`
-- Render tabla resultados: `renderizarTabla`
-- Mostrar contenido renderizado en `#contenido`
-- Renderizar bloques Markdown y aplicar `Highlight.js` sobre cada bloque de código al mostrarlo o previsualizarlo
-- Agregar a cada bloque de código un botón para copiar su contenido al portapapeles (`navigator.clipboard`); el botón se ubica en un contenedor `.bloque-codigo` externo al `<pre>` porque el CSS reinicia los estilos de los hijos del `<pre>`
-
-Comportamiento clave:
-
-- El sidebar muestra coincidencias por `nombre`
-- La API puede buscar por `nombre` o `contenido`; por eso el frontend refiltra para evitar falsos positivos visibles
-- Con el buscador vacío, el sidebar lista todos los tips; el filtro de categoría reduce ese catálogo
-
-### 4.5 `css/style.css`
-
-- Tema oscuro minimalista para PIA (home + tips + drive placeholder)
-- Estilos de Home con tarjetas de modulo e iconografia SVG
-- Desktop: panel lateral responsivo (`clamp(400px, 35vw, 520px)`) + visor flexible, para priorizar titulos de tips y acciones visibles
-- Acciones de editar y eliminar visibles permanentemente al final de cada resultado de tip
-- El tip abierto se resalta en la lista con un efecto glass translúcido
-- Titulo `PIA Tips` centrado en el panel lateral
-- Se carga desde `index.html` con parámetro de versión para evitar CSS desactualizado en caché
-- Mobile (`max-width: 768px`):
-  - Home colapsa tarjetas en una columna
-  - acciones desktop ocultas
-  - resultados colapsables
-  - contenido con alto calculado
-
-## 5) Backend/API (detalle operativo)
-
-### 5.1 `api/config.php`
-
-- Define entorno con `ENTORNO` (`local` o `production`)
-- Define credenciales DB por entorno
-- Provee:
-  - `obtenerConexion(): PDO`
-  - `responderJSON(int $codigoHttp, bool $exito, $datos = null, string $mensaje = '')`
-
-### 5.2 `api/tips.php`
-
-Headers y CORS:
-
-- `Access-Control-Allow-Origin: https://smarteksoft.com` (también en `api/categorias.php`; el frontend usa rutas relativas, por lo que no depende de CORS)
-- metodos permitidos: `GET, POST, PUT, DELETE, OPTIONS`
-
-Endpoints:
-
-- `GET /api/tips.php` -> listar todos
-- `GET /api/tips.php?id={id}` -> obtener por ID
-- `GET /api/tips.php?buscar={texto}` -> buscar por nombre o contenido (SQL LIKE)
-- `POST /api/tips.php` -> crear
-- `PUT /api/tips.php?id={id}` -> editar
-- `DELETE /api/tips.php?id={id}` -> eliminar
-
-Categorias:
-
-- `GET /api/categorias.php` -> listar categorías
-- `POST /api/categorias.php` -> crear categoría (`nombre` requerido, max 100)
-- `PUT /api/categorias.php?id={id}` -> renombrar categoría
-- `DELETE /api/categorias.php?id={id}` -> eliminar categoría sin tips asignados
-
-Formato de respuesta:
-
-```json
-{
-  "success": true,
-  "message": "...",
-  "data": {}
-}
-```
-
-Validaciones relevantes:
-
-- `id` entero positivo
-- `nombre` requerido, max 255 en creacion
-- `contenido` requerido en creacion
-- en `PUT`, al menos un campo para actualizar
-
-### 5.3 `api/test_conexion.php`
-
-- Script rapido para verificar conexion PDO y devolver JSON
-
-### 5.4 `api/auth.php`
-
-- API de autenticación Google basada en sesiones PHP con cookie `HttpOnly`, `SameSite=Lax` y `Secure` en producción.
-- `GET /api/auth.php` devuelve el usuario autenticado y el `GOOGLE_CLIENT_ID` público para Google Identity Services.
-- `POST /api/auth.php` acepta `google_login`, que valida audiencia, emisor, correo verificado y vigencia del token emitido por Google, y `logout`.
-- Las identidades se vinculan mediante `identidades_usuario`; no se almacenan contraseñas ni tokens de Google.
-- `hardevkoder@gmail.com` recibe rol `admin`; cualquier otra cuenta Google autenticada recibe rol `invitado` de consulta.
-
-### 5.5 `api/sesion.php`
-
-- Centraliza la sesión segura y la obtención del usuario autenticado.
-- La sesión dura solo mientras la página está abierta (2026-12-05): la cookie `pia_session` es de sesión del navegador (`lifetime` 0), el servidor la expira tras 5 minutos sin peticiones (`INACTIVIDAD_MAXIMA_S`, marca `ultimo_acceso`) y `js/app.js` envía un latido a `api/auth.php` cada minuto y al volver a la pestaña. Cada pestaña nueva (sin la marca `sts_pestana` en `sessionStorage`) cierra la sesión al cargar, así que al cerrar la pestaña, la ventana o el navegador y volver a la URL siempre se pide la clave maestra. Recargar la misma pestaña conserva la sesión.
-- Todas las operaciones de Tips y categorías exigen sesión autenticada. Las operaciones `POST`, `PUT` y `DELETE` requieren además rol `admin`.
-
-## 6) Datos y modelo
-
-Tabla esperada: `tips`
-
-- `id` INT auto_increment PK
-- `nombre` VARCHAR(255)
-- `contenido` TEXT
-- `categoria_id` INT nullable FK a `categorias.id` (`ON DELETE SET NULL`)
-- `fecha_creacion` DATETIME
-- `fecha_modificacion` DATETIME (con update automatico)
-
-Charset/collation esperados: `utf8mb4` / `utf8mb4_unicode_ci`.
-
-Tabla `categorias`:
-
-- `id` INT auto_increment PK
-- `nombre` VARCHAR(100) unico
-- `fecha_creacion` DATETIME
-
-Migraciones:
-
-- Instalaciones nuevas: ejecutar `migrations/000_create_schema.sql`.
-- Instalaciones existentes previas a categorías: ejecutar una sola vez `migrations/001_add_categorias.sql`.
-- Instalaciones existentes previas a usuarios: ejecutar una sola vez `migrations/002_add_usuarios_y_roles.sql` para crear las tablas de identidad.
-- Instalaciones existentes previas a Google Sign-In: ejecutar una sola vez `migrations/003_add_rol_invitado.sql` para agregar el rol `invitado`.
-
-Base de identidad (autenticación Google activa):
-
-- `usuarios`: cuentas locales vinculadas con Google, correo, nombre mostrado y estado. La columna histórica `contrasena_hash` no se usa.
-- `roles`: `admin` (modificación completa), `invitado` (consulta autenticada), y `docente` y `estudiante` (reservados para uso futuro, sin lógica asociada aún).
-- `usuarios_roles`: relación de múltiples roles por cuenta.
-- `identidades_usuario`: identidades externas de Google sin guardar tokens.
-
-## 7) Despliegue
-
-Archivo: `.github/workflows/deploy.yml`
-
-- Nombre: `Deploy al VPS`
-- Trigger: push a `main` o ejecución manual (`workflow_dispatch`); `concurrency` evita despliegues simultáneos
-- Acción: conexión SSH al VPS con una llave exclusiva de despliegue y verificación final de `https://smarteksoft.com`
-- La llave está restringida en `~/.ssh/authorized_keys` del usuario `deploy` con `restrict,command="..."`; el comando forzado ejecuta `cd /opt/apps/pia && git pull --ff-only origin main && docker compose up -d --build`. El workflow no envía comandos propios.
-- Secrets requeridos en GitHub:
-  - `VPS_HOST`: IP del VPS (no usar el dominio si está proxeado por Cloudflare)
-  - `VPS_USER`: `deploy`
-  - `VPS_SSH_KEY`: llave privada exclusiva de despliegue
-  - `VPS_KNOWN_HOSTS`: salida de `ssh-keyscan` del VPS, para validar la identidad del servidor
-  - `VPS_PORT` (opcional, por defecto `22`)
-
-Estrategia de ramas: `main` es la rama de producción y la que sigue `/opt/apps/pia` en el VPS. El despliegue FTP histórico a Colombia Hosting (`digitalbrain.girabienes.com`) fue retirado.
-
-Imagen Docker: el `Dockerfile` copia el repo a `/var/www/html`, que Apache sirve públicamente. `.dockerignore` excluye todo lo que no se ejecuta en producción (`.git`, `.github`, `.env*`, `*.sql` en la raíz, `migrations/`, documentación y archivos Docker). Cualquier archivo nuevo que no deba ser accesible por URL debe agregarse a `.dockerignore`. Los respaldos SQL nunca se versionan (`/*.sql` en `.gitignore`).
-
-Recursos estáticos: `index.html`, `js/app.js` y `js/script.js` comparten un parámetro `v=` en sus importaciones de CSS/JS. Incrementarlo en los tres archivos cuando un cambio frontend deba invalidar la caché del navegador.
-
-VPS activo:
-
-- Dominio: `https://tips.smarteksoft.com` desde 2026-12-05 (registro A propio en Cloudflare, solo DNS) con HTTPS automático de Let's Encrypt gestionado por Caddy. `https://smarteksoft.com` es la landing general (proyecto aparte, `HarDevKoderPro/smarteksoft`), que enlaza a Tips.
-- Servidor: Contabo Cloud VPS con Ubuntu 24.04, Docker, UFW, Fail2ban y acceso SSH por llave para el usuario `deploy`.
-- Proxy: Caddy es el único servicio público en los puertos 80/443 y se conecta a la red Docker externa `proxy`.
-- PIA: `compose.yml` define PHP 8.3/Apache y MariaDB 11.4. El contenedor PHP está conectado a `proxy`; MariaDB permanece en la red interna `pia_internal`.
-- Secretos: las credenciales se suministran mediante `/opt/apps/pia/.env`, no versionado y con permisos `600`; `.env.example` documenta las variables requeridas.
-- Google Sign-In: crear un cliente OAuth Web en Google Cloud Console, autorizar `https://smarteksoft.com` como origen JavaScript y definir el Client ID en `GOOGLE_CLIENT_ID` dentro de `/opt/apps/pia/.env`; `compose.yml` lo inyecta en el contenedor PHP.
-- Páginas públicas OAuth: `privacy.html` y `terms.html` cumplen los enlaces de política de privacidad y condiciones requeridos para publicar la aplicación Google OAuth.
-- Datos: se restauraron 7 categorías y 64 tips desde un respaldo SQL de Colombia Hosting. La instalación nueva usa `migrations/000_create_schema.sql`.
-- Ruta temporal por IP `/pia/`: retirada del Caddyfile el 2026-12-05. La carpeta `/opt/apps/pia` y los contenedores `pia-*` conservan su nombre.
-- Recuperación: existen snapshots de Contabo `Base-segura-docker-caddy` y `Pia-restaurado-y-verificado`. Auto Backup de Contabo no fue contratado.
-- Respaldos de BD: `scripts/backup-db.sh` genera un `mariadb-dump` comprimido desde el contenedor `db`, valida que esté completo, lo guarda en `~/backups/pia` del usuario `deploy` (retención 14 días) y sube una copia cifrada a Google Drive con el remote rclone `pia-crypt:` (cifrado `crypt` sobre un remote `drive` con alcance `drive.file`; retención 90 días). Se programa a diario a las 08:30 hora del VPS (zona `Europe/Berlin`; 1:30–2:30 a. m. en Colombia) con la entrada `30 8 * * *` en el crontab de `deploy` y registra su salida en `~/backups/pia/backup.log`. Las contraseñas del remote `crypt` deben guardarse también fuera del VPS: sin ellas los respaldos de Drive no se pueden descifrar. Variables opcionales: `BACKUP_DIR`, `RETENCION_LOCAL_DIAS`, `RCLONE_REMOTE` (vacío desactiva la subida) y `RETENCION_REMOTA_DIAS`.
-- Restauración de prueba (verificada el 2026-10-10): el dump incluye `CREATE DATABASE`, así que nunca se carga en `pia-db-1` salvo que se quiera sobrescribir producción. Procedimiento: `docker run -d --name pia-restore-test --network none -e MARIADB_ROOT_PASSWORD=prueba mariadb:11.4`, esperar a `healthcheck.sh --connect`, cargar con `zcat <respaldo>.sql.gz | docker exec -i pia-restore-test mariadb -uroot -pprueba`, comparar conteos de `tips`, `categorias`, `usuarios`, `roles` e `identidades_usuario` contra producción y eliminar con `docker rm -f -v pia-restore-test`.
-- Scripts de shell: `.gitattributes` fuerza finales de línea LF en `*.sh` para que funcionen en el VPS aunque se editen en Windows.
-- Despliegue actual: automático con cada push a `main` mediante el workflow `Deploy al VPS`. Como respaldo manual, en `/opt/apps/pia` ejecutar `git pull --ff-only origin main` y `docker compose up -d --build`. Si el sitio no cambia, comparar `git log --oneline -1` del VPS con GitHub.
-
-## 8) Riesgos y deuda tecnica detectada
-
-1. Seguridad: las credenciales históricas de BD (usuario principal de cPanel `tucultur`) siguen en el historial público de git. Mitigado el 2026-10-10: se cambió la contraseña de cPanel, se eliminaron la base `tucultur_buscatips_db`, los archivos y el subdominio de pruebas `digitalbrain.girabienes.com`, y se retiró el host comodín `%.%.%.%` de MySQL remoto. El código actual usa variables de entorno.
-2. CORS: restringido a `https://smarteksoft.com` desde 2026-10-10. Si se agrega otro dominio que consuma la API, debe incluirse explícitamente.
-3. Desfase documental entre `README.md` y archivos reales existentes.
-4. No hay suite automatizada de tests en el repo.
-5. Operación VPS: los respaldos diarios dependen del crontab y de la autorización de rclone con Google Drive; revisar periódicamente `~/backups/pia/backup.log`. La restauración del respaldo local se verificó el 2026-10-10; no se ha probado descifrar una copia desde Drive. No hay alertas automáticas si un respaldo falla.
-6. Despliegue: el workflow no ejecuta tests ni migraciones SQL; las migraciones nuevas deben aplicarse manualmente en MariaDB antes o después del push según corresponda.
-7. Exposición de datos: el respaldo `pia_buscatips_backup_2026-08-23.sql` (64 tips y 7 categorías, sin usuarios) estuvo versionado desde el commit `75c116a` y se servía públicamente en el sitio. Se retiró del repo y de la imagen el 2026-10-10, pero sigue en el historial de git del repositorio público. Decisión del responsable (2026-10-10): no purgar el historial. Si algún tip contiene credenciales, deben rotarse, ya que purgar no revierte la exposición.
-
-### Pendientes acordados (2026-10-10) - etapa de migración cerrada
-
-1. ~~Reiniciar el VPS~~: hecho el 2026-10-10; los contenedores (`caddy`, `pia-app-1`, `pia-db-1` y los de `tucultura`) volvieron solos y el sitio responde.
-2. ~~Restringir CORS~~: hecho el 2026-10-10.
-3. ~~Verificar el primer respaldo programado~~: hecho; el cron corrió el 2026-10-10 a las 08:30 hora del VPS, subió la copia cifrada y terminó en `Respaldo finalizado`.
-4. ~~Probar una restauración completa~~: hecho el 2026-10-10 con `pia_2026-10-10_0830.sql.gz` en un contenedor desechable; conteos idénticos a producción (82 tips, 13 categorías, 3 usuarios, 4 roles, 2 identidades). Opcional: probar también descargar y descifrar una copia desde `pia-crypt:`.
-5. ~~Alertas de respaldo~~: descartado por decisión del responsable (2026-10-10); se revisa `~/backups/pia/backup.log` manualmente (ver riesgo 5).
-6. ~~Confirmar el inicio automático de Google~~: verificado por el responsable el 2026-10-10.
-7. ~~Credenciales de Colombia Hosting~~: hecho el 2026-10-10 (ver riesgo 1). La cuenta sigue activa para `girabienes.com` y `tucultur_asociados`, ajenos a PIA.
-8. ~~Regenerar la llave SSH de despliegue~~: hecho el 2026-10-10; la llave vigente es `github-actions-deploy-2026-10-10b` y las anteriores se retiraron de `authorized_keys`.
-
-## 9) Convenciones para futuros cambios
-
-- Mantener respuestas API con shape consistente (`success`, `message`, `data`).
-- Mantener separacion de responsabilidades:
-  - `script.js`: UI/orquestacion
-  - `libreria.js`: datos/API/render de lista
-- Si cambia el criterio de busqueda en backend, reflejarlo tambien en el refiltrado frontend.
-- Si se agregan nuevos endpoints, documentarlos en `README.md` y en este archivo.
-- Nunca usar un rol comunicado por el frontend como autorización: la API debe validar sesión y rol para cada operación protegida.
-- Las categorías son únicas por nombre y cada tip tiene exactamente una categoría al crearse o editarse; los tips antiguos sin categoría deben clasificarse al modificarlos.
-- Si se agregan archivos o carpetas, actualizar snapshot de estructura.
-
-## 10) Protocolo obligatorio de actualizacion de CLAUDE.md
-
-Aplicar siempre que se modifique cualquier parte del proyecto.
-
-Checklist minimo por cambio:
-
-1. Actualizar secciones afectadas (arquitectura, estructura, API, deploy, riesgos, convenciones).
-2. Verificar que rutas y nombres de archivo sean reales.
-3. Agregar entrada en el historial de abajo.
-4. Confirmar que no haya contradicciones con `README.md`.
-
-## 11) Historial de actualizaciones de este archivo
+## 3) Acceso y sesión
+
+- Se entra **solo desde la landing** `smarteksoft.com` (repo `HarDevKoderPro/smarteksoft`): la tarjeta **SEARCH** (icono cerebro) abre `/api/ir.php?app=tips`, que redirige a `tips.smarteksoft.com/#pase=…` con un pase firmado HMAC-SHA256 (un solo uso, vigencia corta). `js/app.js` lo quita de la barra y lo canjea con `api/auth.php` (accion `pase`). Secreto `PASE_SECRETO` en `/opt/apps/pia/.env` = `PASE_SECRETO_TIPS` en `/opt/apps/smarteksoft/.env` (rotar en ambos y `docker compose up -d`).
+- Sin sesión, la página vuelve a `https://smarteksoft.com/`. «Salir» cierra la sesión y vuelve allá. El formulario de clave maestra propio sigue en `index.html` pero no se muestra.
+- Sesión `pia_session`: cookie de sesión del navegador, expira tras 5 min sin peticiones; `js/app.js` envía un latido cada minuto. Una pestaña nueva sin pase (marca `sts_pestana` en `sessionStorage`) cierra la sesión.
+- En cada latido consulta también `smarteksoft.com/api/auth.php` (CORS con credenciales): si la sesión de la landing terminó, cierra la de Tips.
+- Clave maestra + código de recuperación (`api/clave_maestra.php`); freno de intentos en `api/auth.php` (tabla `intentos_login`). Cambiar la clave: `cd /opt/apps/pia && docker compose exec app php scripts/clave-maestra.php`.
+- Toda la API exige sesión; `POST/PUT/DELETE` exigen rol `admin`. Nunca autorizar por datos que mande el frontend.
+
+## 4) Consulta (frontend)
+
+`index.html` + `js/consulta.js` + `css/consulta.css`. Tema negro, superficies grafito, texto gris suave, acento azul `#6cb6ff`, ámbar solo para lo buscado, color `--c-claude` para lo de Claude.
+
+- **Buscar (Enter):** en lenguaje natural; descarta palabras de relleno, singular/plural equivalen, sinónimos mínimos (`SINONIMOS`), busca en título, categoría (peso 8) y contenido sin tildes. Lista hasta 10 tips con todas las palabras; si ninguno las tiene todas, los de más coincidencias indicando cuáles faltaron. La lista muestra solo título y categoría; al elegir se abre el tip completo con «← N tips relacionados».
+- **Tip abierto:** Markdown con `marked` + `highlight.js` (CDN), botón de copiar en cada bloque de código, quita el primer encabezado si repite el título, resalta lo buscado. Acciones: selector de categoría (asigna al cambiar, con «+ Nueva categoría…»), «Editar», «Eliminar» (confirmación en la página). Al final, «¿Este tip no responde tu pregunta? · Preguntar a Claude».
+- **Sin coincidencias:** «Preguntar a Claude» o «Escribirlo yo».
+- **Categorías:** botón arriba (y Ctrl+K) lista todos los tips por categoría, «Sin categoría» primero; el botón cambia a «Volver a la consulta».
+- **+ Nuevo tip / Editar:** formulario título, categoría y mini editor Markdown (Subtítulo, Negrita, 1. Pasos, • Viñetas, código en línea, bloque de código, Vista previa; Enter continúa listas).
+- **Caja:** el texto queda en la caja; borrarlo todo o Esc con la caja vacía vuelve al inicio (salvo en conversación con Claude).
+- **Paleta Ctrl+K** (`js/app.js`): buscar, preguntar a Claude, crear tip, categorías, ir a SmartekSoft, cerrar sesión.
+- **Caché:** parámetro `v=` compartido en `index.html` y `js/app.js` (incluido el import de `consulta.js` y `efectos.js`). Subirlo en ambos con cada cambio de frontend. Actual: `20261211-21`.
+
+## 5) Preguntar a Claude
+
+- **Frontend** (`preguntarClaude` en `js/consulta.js`): `POST /terminal/preguntar` con `{pregunta, sesion}`; lee eventos SSE `sesion`, `paso`, `mensaje`, `texto`, `fin`, `error`. Muestra los pasos («Buscando en tus tips…», «Buscando en internet…», «Leyendo …») con indicador, el texto en vivo y al final la respuesta en Markdown con «Guardar como tip» (editor con la respuesta), «Responder» y «Detener» mientras trabaja. Los pasos quedan plegados en «N pasos».
+- **Modo conversación:** al preguntar aparece «Conversación con Claude · Terminar ✕» sobre la caja; Enter responde a Claude (mismo `session_id`, `--resume`), borrar la caja no limpia la pantalla y las respuestas se apilan. Se sale con «Terminar», Esc con la caja vacía, Categorías o Nuevo tip.
+- **Contenedor** `claude` (`pia-claude-1`, red `proxy`, sin puertos publicados): `claude/servidor.js` (Node sin dependencias, puerto 7681) ejecuta `claude -p --output-format stream-json --verbose --include-partial-messages` en `/workspace`. Exige `Origin: https://tips.smarteksoft.com` y JSON, máximo 2 consultas simultáneas, 5 min por consulta, mata el proceso si el cliente se desconecta. `GET /terminal/estado` dice si hay token.
+- **Autenticación de Claude:** `CLAUDE_CODE_OAUTH_TOKEN` (suscripción Pro del usuario, generado con `claude setup-token`) solo en `/opt/apps/pia/.env`. Consume el mismo límite de uso del plan.
+- **Herramientas:** conector de tips por la red interna (`http://pia-app-1/api/mcp.php`, `MCP_TOKEN`) + WebSearch/WebFetch. `managed-settings.json` niega Bash, Edit, Write, Read, Glob, Grep, Agent, TodoWrite, `guardar_tip` y `corregir_tip` (guardar se hace con el botón de la app). Formato de respuesta en `claude/workspace/CLAUDE.md`.
+- **Aislamiento:** `read_only`, `cap_drop: ALL`, `no-new-privileges`, 1 GB, 256 procesos; `~/.claude` (sesiones) en el volumen `claude_home`. Sin socket de Docker ni credenciales de BD.
+- **Caddy** (`/opt/caddy/Caddyfile`, bloque `tips.smarteksoft.com`, fuera de este repo): `handle /terminal*` → `forward_auth pia-app-1:80 uri /api/terminal_auth.php` (204 con sesión admin, 401 sin ella) → `reverse_proxy pia-claude-1:7681`; el resto va a `pia-app-1:80`.
+- **Actualizar Claude Code:** subir `CLAUDE_CODE_VERSION` en `claude/Dockerfile` (autoactualización desactivada).
+
+## 6) API
+
+Respuesta uniforme `{ "success": bool, "message": string, "data": any }` (`responderJSON`). CORS de `tips.php` y `categorias.php`: `https://tips.smarteksoft.com` (el frontend usa rutas relativas).
+
+- `api/tips.php`: `GET` (todos) · `GET ?id=` · `GET ?buscar=` (LIKE en nombre o contenido) · `POST` (crear; `nombre` ≤255, `contenido` y `categoria_id` obligatorios) · `PUT ?id=` (al menos un campo) · `DELETE ?id=`.
+- `api/categorias.php`: `GET` · `POST` (`nombre` ≤100, único) · `PUT ?id=` (renombrar) · `DELETE ?id=` (solo sin tips).
+- `api/auth.php`: `GET` estado de sesión · `POST {accion: login|recuperar|pase|logout}`.
+- `api/mcp.php`: MCP por HTTP (JSON-RPC por POST, sin SSE). Herramientas `buscar_tips`, `leer_tip`, `listar_categorias`, `guardar_tip`, `corregir_tip` (sin borrar; corregir guarda la versión anterior en `tips_historial`). `Authorization: Bearer` con `MCP_TOKEN` (Claude Code del PC y puente de Claude) o `MCP_TOKEN_WEB` (conector de claude.ai); revocar vaciando la variable y `docker compose up -d`. Sin token configurado responde 503. Rechaza `Origin` distinto de tips y `https://claude.ai`. `ocultarSecretos()` en todo lo que sale y `contieneSecretos()` impide guardar claves.
+- `api/terminal_auth.php`: 204/401 para el `forward_auth` de Caddy.
+
+## 7) Datos
+
+MariaDB 11.4 (`pia-db-1`, red interna `pia_internal`), `utf8mb4_unicode_ci`.
+
+- `tips` (id, nombre, contenido, categoria_id → categorias ON DELETE SET NULL, fecha_creacion, fecha_modificacion) y `categorias` (id, nombre único, fecha_creacion).
+- Acceso: `usuarios`, `roles` (`admin`, `invitado`, `docente`, `estudiante`), `usuarios_roles`, `identidades_usuario` (heredada de Google, sin uso), `acceso_maestro`, `intentos_login`, `pases_usados`.
+- `tips_historial`: versiones anteriores al corregir por MCP.
+- Las tablas `acceso_maestro`, `intentos_login`, `pases_usados` y `tips_historial` se crean solas desde PHP; las de `migrations/` se aplican a mano (instalación nueva: `000_create_schema.sql`).
+
+## 8) Despliegue e infraestructura
+
+- **Push a `main` = despliegue.** Workflow `Deploy al VPS`: SSH con llave restringida (`restrict,command="cd /opt/apps/pia && git pull --ff-only origin main && docker compose up -d --build"`) y verificación de `https://tips.smarteksoft.com`. Secrets: `VPS_HOST` (IP), `VPS_USER` (`deploy`), `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS`, `VPS_PORT` opcional. Manual en el VPS: `cd /opt/apps/pia && git pull --ff-only origin main && docker compose up -d --build`.
+- **Servidor:** Contabo VPS, Ubuntu 24.04, Docker, UFW, Fail2ban. Acceso desde el PC: `ssh contabo` (usuario `deploy`). Caddy (`/opt/caddy`) es lo único público (80/443); los contenedores no publican puertos. DNS en Cloudflare, `tips` solo DNS.
+- **Contenedores:** `pia-app-1` (PHP 8.3 + Apache, redes `pia_internal` y `proxy`), `pia-db-1` (MariaDB, solo `pia_internal`), `pia-claude-1` (puente de Claude, `proxy`).
+- **Imagen de Apache:** `COPY . /var/www/html/`; `.dockerignore` excluye lo que no debe servirse (`.git`, `.github`, `.env*`, `*.sql`, `migrations`, `scripts`, `claude`, docs, archivos Docker). **Todo archivo nuevo que no deba ser público va a `.dockerignore`.**
+- **CSP** activa (`infra/csp.conf`): `'self'`, jsDelivr y cdnjs para scripts, estilos en línea, imágenes `https:`/`data:`, `connect-src 'self' https://smarteksoft.com`. Un origen nuevo debe agregarse ahí.
+- **Secretos** solo en `/opt/apps/pia/.env` (600, fuera de git): BD, `PASE_SECRETO`, `MCP_TOKEN`, `MCP_TOKEN_WEB`, `CLAUDE_CODE_OAUTH_TOKEN`. `.env.example` documenta las variables. Nunca escribir secretos en el repo (es público), en tips ni en la documentación.
+- **Respaldos:** `scripts/backup-db.sh` por cron de `deploy` a las 08:30 hora del VPS (`Europe/Berlin`): dump validado en `~/backups/pia` (14 días) y copia cifrada en Google Drive con rclone `pia-crypt:` (90 días). Log: `~/backups/pia/backup.log` (sin alertas; revisar a mano). Restauración probada el 2026-10-10 en un contenedor desechable (el dump trae `CREATE DATABASE`: nunca cargarlo en `pia-db-1` salvo para sobrescribir producción). Snapshots de Contabo: `Base-segura-docker-caddy`, `Pia-restaurado-y-verificado`.
+- `.gitattributes` fuerza LF en `*.sh`.
+- Cambios que afecten al servidor (subdominio, puerto, contenedor, software, respaldo): avisar que hay que actualizar `D:\VPS\documentacion.pdf` desde la sesión de `D:\VPS`.
+
+## 9) Riesgos y pendientes
+
+1. El repo es **público**: el historial conserva credenciales antiguas de cPanel (ya rotadas) y el respaldo `pia_buscatips_backup_2026-08-23.sql` (64 tips). Decisión del 2026-10-10: no purgar.
+2. `README.md` está desactualizado (describe BuscaTips con lista lateral y Google).
+3. Sin tests automáticos; el workflow no aplica migraciones.
+4. Respaldos sin alertas; no se ha probado descifrar una copia desde Drive.
+5. Pendiente: actualizar `D:\VPS\documentacion.pdf` con `pia-claude-1` y la ruta `/terminal` de Caddy.
+6. Restos heredados sin uso: `scripts/usuario.php`, `identidades_usuario`, `privacy.html`, `terms.html`, rol `invitado`, formulario de clave propio en `index.html`.
+
+## 10) Historial de cambios
 
 - 2026-06-21: Creacion inicial de `AGENTS.md` con analisis completo del estado actual del proyecto.
 - 2026-06-21: Alineacion de `README.md` con el estado real del repo (se removieron referencias a `css/fonts.css`, `test_api.html` y `tips.json`).
@@ -462,3 +212,4 @@ Checklist minimo por cambio:
 - 2026-12-11: La respuesta de Claude pasa a la ventana de la consulta: se retiran ttyd y el panel «>_ Terminal»; `claude/servidor.js` (puente `claude -p` → SSE) y `preguntarClaude` en `js/consulta.js` muestran pasos y respuesta en Markdown como un tip, con «Guardar como tip» y conversación continua. Ctrl+Enter pregunta a Claude. Versión de recursos: `20261211-19`.
 - 2026-12-11: El botón «Preguntar a Claude» también queda al final de cada tip abierto («¿Este tip no responde tu pregunta?»), no solo bajo la lista. Versión de recursos: `20261211-20`.
 - 2026-12-11: Conversación con Claude (pensada también para el móvil): al preguntar se entra en modo conversación (aviso «Conversación con Claude · Terminar ✕» sobre la caja); Enter responde a Claude, borrar la caja ya no limpia la pantalla y cada respuesta se agrega debajo de la anterior. Se sale con «Terminar», Esc con la caja vacía, Categorías o Nuevo tip. Versión de recursos: `20261211-21`.
+- 2026-12-11: CLAUDE.md reescrito con el estado real (acceso por pase, consulta, Preguntar a Claude, MCP, infraestructura, riesgos); se retiran las secciones históricas de Google, PIA y la interfaz anterior. El historial se conserva.
